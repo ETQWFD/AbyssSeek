@@ -1,6 +1,10 @@
+app/
+tools/
+preview/
 build/
 dist/
 signing/
+*.jks
 .idea/
 *.iml
 .DS_Store

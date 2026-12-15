@@ -31,8 +31,8 @@ echo "[2/7] aapt2 link"
   --java build/gen \
   --min-sdk-version 23 \
   --target-sdk-version 34 \
-  --version-code 1 \
-  --version-name 1.0.0 \
+  --version-code 2 \
+  --version-name 1.0.1 \
   -A app/src/main/assets
 
 echo "[3/7] javac"
@@ -73,10 +73,10 @@ fi
   --ks-key-alias abyssseek \
   --ks-pass pass:AbyssSeek2026 \
   --key-pass pass:AbyssSeek2026 \
-  --out "dist/AbyssSeek-1.0.0.apk" \
+  --out "dist/AbyssSeek-1.0.1.apk" \
   build/aligned.apk
 
 echo "[7/7] verify"
-"$BT/apksigner" verify --print-certs "dist/AbyssSeek-1.0.0.apk"
-"$BT/aapt" dump badging "dist/AbyssSeek-1.0.0.apk" | head -12
-ls -lh "dist/AbyssSeek-1.0.0.apk"
+"$BT/apksigner" verify --print-certs "dist/AbyssSeek-1.0.1.apk"
+"$BT/aapt" dump badging "dist/AbyssSeek-1.0.1.apk" 2>/dev/null | head -12 || true
+ls -lh "dist/AbyssSeek-1.0.1.apk"
