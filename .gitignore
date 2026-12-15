@@ -2,6 +2,7 @@ app/
 tools/
 preview/
 build/
+build.sh
 dist/
 signing/
 *.jks
