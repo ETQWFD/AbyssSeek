@@ -11,7 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** 设置 — mirrors the DeepSeek settings structure with AbyssSeek branding. */
+/** 设置 — 与主流 AI 助手一致的信息架构，全面替换为 AbyssSeek 品牌。 */
 public class SettingsActivity extends BaseActivity {
 
     @Override
@@ -233,7 +233,7 @@ public class SettingsActivity extends BaseActivity {
         body.addView(fieldLabel("模型名称"));
         body.addView(model);
 
-        TextView hint = Ui.tv(this, "兼容 OpenAI 接口格式，AbyssSeek / DeepSeek / vLLM / Ollama 均可接入。",
+        TextView hint = Ui.tv(this, "兼容 OpenAI 接口格式，AbyssSeek / vLLM / Ollama 均可接入。",
                 11.5f, p.textFaint(), false);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP);
         hlp.topMargin = Ui.dp(this, 12);

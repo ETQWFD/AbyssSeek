@@ -20,6 +20,14 @@ AbyssSeek 是一款本地优先的 Android AI 对话客户端。界面结构与�
 - 设置：账号管理、数据管理、语言、外观、字体大小、检查更新、服务协议、帮助与反馈
 - 模型服务：兼容 OpenAI `/chat/completions` 接口，可在应用内配置地址、密钥与模型名称
 
+## 界面预览
+
+| 对话 | 会话列表 | 设置 |
+| :---: | :---: | :---: |
+| ![对话](preview/s-chat.png) | ![会话列表](preview/s-drawer.png) | ![设置](preview/s-settings.png) |
+
+安装包见 [Releases](https://github.com/ETQWFD/AbyssSeek/releases/latest)。
+
 ## 协议页面
 
 协议与帮助页面通过 GitHub Pages 部署，源文件位于 [`docs/`](docs)：

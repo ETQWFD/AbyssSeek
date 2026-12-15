@@ -15,7 +15,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.List;
 
-/** Minimal OpenAI-compatible chat client (works with AbyssSeek / DeepSeek / vLLM / Ollama). */
+/** Minimal OpenAI-compatible chat client (works with AbyssSeek / vLLM / Ollama). */
 public class ChatClient {
 
     public interface Callback {
