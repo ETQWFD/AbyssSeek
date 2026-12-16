@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#0B0D14">
+<title>AbyssSeek 管理后台</title>
+<style>
+:root{
+  --bg:#0A0C13; --panel:rgba(20,23,35,.92); --panel2:#171B29; --line:rgba(255,255,255,.08);
+  --text:#ECEEF6; --dim:#9AA1B5; --faint:#6A7188; --accent:#5B7CFF; --accent2:#8AA2FF;
+  --danger:#F0645C; --amber:#F0B24E; --green:#3DD68C;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;}
+body{background:
+  radial-gradient(900px 520px at 18% -8%, rgba(77,107,254,.28), transparent 62%),
+  radial-gradient(760px 520px at 96% 6%, rgba(120,86,255,.16), transparent 60%),
+  radial-gradient(700px 600px at 50% 118%, rgba(43,196,160,.10), transparent 62%), var(--bg);
+  background-attachment:fixed;}
+.wrap{max-width:1040px;margin:0 auto;padding:22px 18px 56px}
+.hidden{display:none !important}
+/* ---------- login ---------- */
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 18px}
+.login-card{width:100%;max-width:392px;background:linear-gradient(180deg,rgba(28,32,48,.94),rgba(17,20,31,.96));
+  border:1px solid var(--line);border-radius:26px;padding:34px 28px 28px;
+  box-shadow:0 34px 80px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(18px)}
+.brand{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:6px}
+.mark{width:44px;height:44px;flex:0 0 44px}
+.brand-name{font-size:25px;font-weight:800;letter-spacing:.2px;
+  background:linear-gradient(120deg,#9DB2FF,#5B7CFF 55%,#8B6BFF);-webkit-background-clip:text;background-clip:text;color:transparent}
+.login-title{text-align:center;font-size:15px;color:var(--dim);margin:8px 0 26px;letter-spacing:2px}
+.label{font-size:12.5px;color:var(--faint);margin:0 0 8px 4px;letter-spacing:.4px}
+.pwd-box{display:flex;align-items:center;gap:8px;background:#0F1220;border:1px solid rgba(255,255,255,.10);
+  border-radius:16px;padding:0 10px 0 14px;height:52px;transition:border-color .18s, box-shadow .18s}
+.pwd-box:focus-within{border-color:rgba(91,124,255,.75);box-shadow:0 0 0 4px rgba(91,124,255,.16)}
+.pwd-box input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;color:var(--text);
+  font-size:15.5px;letter-spacing:.4px}
+.pwd-box input::placeholder{color:#555C72}
+.icon-btn{border:0;background:transparent;color:var(--dim);width:36px;height:36px;border-radius:12px;
+  display:grid;place-items:center;cursor:pointer;transition:background .15s,color .15s}
+.icon-btn:hover{background:rgba(255,255,255,.07);color:var(--text)}
+.btn{width:100%;height:50px;margin-top:18px;border:0;border-radius:16px;color:#fff;font-size:15.5px;font-weight:700;
+  cursor:pointer;letter-spacing:1px;background:linear-gradient(135deg,#4D6BFE,#6E5BFF);
+  box-shadow:0 14px 30px rgba(77,107,254,.32);transition:transform .12s, box-shadow .2s, filter .2s}
+.btn:hover{filter:brightness(1.06);box-shadow:0 16px 36px rgba(77,107,254,.42)}
+.btn:active{transform:translateY(1px) scale(.995)}
+.btn:disabled{opacity:.62;cursor:default;filter:none}
+.login-err{min-height:20px;margin-top:12px;text-align:center;font-size:13px;color:var(--danger)}
+.login-foot{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);text-align:center;
+  font-size:11.5px;color:var(--faint);line-height:1.7}
+.shake{animation:shake .34s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+/* ---------- dashboard ---------- */
+.top{display:flex;align-items:center;gap:12px;padding:6px 2px 20px}
+.top .mark{width:34px;height:34px;flex-basis:34px}
+.top-title{font-size:17px;font-weight:800;letter-spacing:.2px}
+.top-sub{font-size:11.5px;color:var(--faint);margin-top:2px}
+.top-spacer{flex:1}
+.chip-btn{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text);border-radius:12px;
+  padding:9px 14px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:0 0 auto;transition:background .15s,border-color .15s}
+.chip-btn:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16)}
+.chip-btn.danger{color:#FFB3AE;border-color:rgba(240,100,92,.28);background:rgba(240,100,92,.08)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 16px 15px;
+  box-shadow:0 14px 34px rgba(0,0,0,.28)}
+.stat .num{font-size:29px;font-weight:800;line-height:1.1;letter-spacing:.3px}
+.stat .cap{font-size:12px;color:var(--dim);margin-top:6px}
+.stat.amber .num{color:var(--amber)} .stat.red .num{color:var(--danger)} .stat.green .num{color:var(--green)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:0 20px 50px rgba(0,0,0,.32);overflow:hidden}
+.panel-head{display:flex;align-items:center;gap:10px;padding:18px 20px 14px}
+.panel-title{font-size:15.5px;font-weight:700}
+.panel-desc{font-size:12px;color:var(--faint);margin-top:3px}
+.badge{font-size:11px;padding:4px 9px;border-radius:999px;border:1px solid rgba(91,124,255,.3);
+  color:#B7C5FF;background:rgba(91,124,255,.12);margin-left:auto;white-space:nowrap;flex:0 0 auto}
+.list{padding:2px 10px 12px}
+.row{display:flex;align-items:center;gap:14px;padding:14px 12px;border-radius:16px;transition:background .15s}
+.row + .row{margin-top:2px}
+.row:hover{background:rgba(255,255,255,.035)}
+.avatar{width:40px;height:40px;border-radius:50%;flex:0 0 40px;display:grid;place-items:center;font-weight:800;font-size:16px;color:#fff}
+.who{min-width:0;flex:1}
+.mail{font-size:14.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{font-size:11.5px;color:var(--faint);margin-top:4px;line-height:1.5}
+.state{flex:0 0 auto;text-align:right}
+.pill{display:inline-block;font-size:11.5px;padding:5px 10px;border-radius:999px;white-space:nowrap}
+.pill.wait{color:#FFD596;background:rgba(240,178,78,.12);border:1px solid rgba(240,178,78,.25)}
+.pill.due{color:#FFC2BE;background:rgba(240,100,92,.13);border:1px solid rgba(240,100,92,.32)}
+.pill.done{color:#9BE7C4;background:rgba(61,214,140,.10);border:1px solid rgba(61,214,140,.22)}
+.state .sub{font-size:10.5px;color:var(--faint);margin-top:5px}
+.empty{padding:40px 20px 44px;text-align:center;color:var(--dim);font-size:14px}
+.empty .big{font-size:30px;margin-bottom:10px;opacity:.8}
+.skeleton{padding:10px 16px 18px}
+.sk{height:58px;border-radius:14px;margin-top:10px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.09),rgba(255,255,255,.04));
+  background-size:200% 100%;animation:shimmer 1.2s linear infinite}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.banner{margin:0 0 14px;padding:12px 14px;border-radius:14px;font-size:13px;display:flex;align-items:center;gap:10px;
+  background:rgba(240,100,92,.10);border:1px solid rgba(240,100,92,.25);color:#FFC7C3}
+.banner button{margin-left:auto}
+.foot{margin-top:20px;text-align:center;font-size:11.5px;color:var(--faint);line-height:1.8}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);opacity:0;pointer-events:none;
+  background:rgba(30,34,50,.96);border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:999px;
+  font-size:13px;transition:opacity .2s,transform .2s;z-index:50;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:720px){
+  .top{gap:8px;padding:2px 0 16px}
+  .top .mark{width:30px;height:30px;flex-basis:30px}
+  .top-title{font-size:15.5px;white-space:nowrap}
+  .top-sub{font-size:10.5px;max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip-btn{padding:8px 11px;font-size:12.5px;border-radius:11px}
+  .badge{font-size:10.5px;padding:4px 8px}
+  .panel-head{padding:16px 16px 12px;align-items:flex-start;gap:8px}
+  .grid{grid-template-columns:repeat(2,1fr);gap:10px}
+  .stat{padding:14px}
+  .stat .num{font-size:25px}
+  .top{padding-top:2px}
+  .row{gap:10px;padding:12px 8px}
+  .meta{font-size:11px}
+  .state .pill{font-size:10.5px;padding:4px 8px}
+  .state .sub{font-size:10px}
+}
+@media (max-width:430px){ .top-sub{display:none} .top-title{font-size:15px} }
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="loginView" class="login-wrap">
+  <div class="login-card" id="loginCard">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+        <defs>
+          <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#9DB2FF"/><stop offset=".55" stop-color="#4D6BFE"/><stop offset="1" stop-color="#8466FF"/>
+          </linearGradient>
+        </defs>
+        <circle cx="24" cy="24" r="19" fill="none" stroke="url(#g1)" stroke-width="3.6"/>
+        <circle cx="24" cy="24" r="8.5" fill="url(#g1)"/>
+        <circle cx="33.6" cy="14.4" r="3.1" fill="#B9C7FF"/>
+      </svg>
+      <div class="brand-name">AbyssSeek</div>
+    </div>
+    <div class="login-title">账号注销管理后台</div>
+    <div class="label">管理密码</div>
+    <div class="pwd-box">
+      <input id="pwd" type="password" placeholder="请输入后台管理密码" autocomplete="current-password" inputmode="text">
+      <button class="icon-btn" id="eyeBtn" type="button" aria-label="显示或隐藏密码">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2.8 12c3 5 15.4 5 18.4 0-3-5-15.4-5-18.4 0z"/><circle cx="12" cy="12" r="2.7"/>
+          <path id="eyeSlash" d="M4.2 4.2l15.6 15.6" style="display:none"/>
+        </svg>
+      </button>
+    </div>
+    <button class="btn" id="loginBtn" type="button">进入后台</button>
+    <div class="login-err" id="loginErr"></div>
+    <div class="login-foot">仅限管理员使用 · 密码以 PBKDF2-SHA256 哈希校验<br>访问令牌经 AES-256-GCM 加密，验证通过后仅在内存中解密</div>
+  </div>
+</div>
+
+<!-- ================= DASHBOARD ================= -->
+<div id="dashView" class="wrap hidden">
+  <div class="top">
+    <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+      <defs>
+        <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#9DB2FF"/><stop offset=".55" stop-color="#4D6BFE"/><stop offset="1" stop-color="#8466FF"/>
+        </linearGradient>
+      </defs>
+      <circle cx="24" cy="24" r="19" fill="none" stroke="url(#g2)" stroke-width="3.6"/>
+      <circle cx="24" cy="24" r="8.5" fill="url(#g2)"/>
+      <circle cx="33.6" cy="14.4" r="3.1" fill="#B9C7FF"/>
+    </svg>
+    <div>
+      <div class="top-title">AbyssSeek 管理后台</div>
+      <div class="top-sub" id="topSub">账号注销申请 · 等待期 7 天</div>
+    </div>
+    <div class="top-spacer"></div>
+    <button class="chip-btn" id="refreshBtn" type="button">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 12a7.4 7.4 0 1 1-2.2-5.3"/><path d="M19.4 4.4v4.2h-4.2"/></svg>
+      刷新
+    </button>
+    <button class="chip-btn danger" id="logoutBtn" type="button">退出</button>
+  </div>
+
+  <div id="errBanner" class="banner hidden"><span id="errText"></span><button class="chip-btn" id="retryBtn" type="button">重试</button></div>
+
+  <div class="grid">
+    <div class="stat amber"><div class="num" id="statPending">–</div><div class="cap">待注销账号</div></div>
+    <div class="stat red"><div class="num" id="statDue">–</div><div class="cap">7 天已到 · 可处理</div></div>
+    <div class="stat green"><div class="num" id="statDone">–</div><div class="cap">已注销账号</div></div>
+    <div class="stat"><div class="num" id="statAll">–</div><div class="cap">注册账号总数</div></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">注销申请列表</div>
+        <div class="panel-desc" id="listDesc">用户确认注销后立即出现在这里；冷静期内重新登录可取消注销</div>
+      </div>
+      <span class="badge" id="countBadge">加载中</span>
+    </div>
+    <div class="skeleton" id="skeleton"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+    <div class="list hidden" id="pendingList"></div>
+    <div class="empty hidden" id="pendingEmpty"><div class="big">✓</div>暂无待注销账号</div>
+  </div>
+
+  <div class="panel" style="margin-top:16px" id="donePanel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">已注销账号</div>
+        <div class="panel-desc">等待期满 7 天自动生效的账号</div>
+      </div>
+      <span class="badge" id="doneBadge">0</span>
+    </div>
+    <div class="list" id="doneList"></div>
+    <div class="empty" id="doneEmpty"><div class="big">·</div>暂无已注销账号</div>
+  </div>
+
+  <div class="foot">数据来源：私有 GitHub 仓库 ETQWFD/AbyssSeek-Cloud · accounts.json<br><span id="footTime"></span></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+window.__AS_ADMIN__ = {"iter": 210000, "salt": "QWJ5c3NTZWVrLUFkbWluMjY=", "verifier": "abaeaa6b08ce691e516a0f3d1eab462e193098368dcf850bb6ff4af9c6fb4845", "iv": "nyxxpNjjWxYKTH3i", "vault": "t2JsMs1KBZNXgM4atInt+I1TWLesptLDwQ7FDsyFoLy/ARi6wJIIHyVZSsobvakbFa/liTUEkbYPymyev2m3+JvncnbL6MomqphLSvDZurs56qo4JQkpUdcj5TCjs9TtU6Vl2UuGbMjlZA7gqR7YLNcxz3WrydQVytImkz3NjZZgenCOrA=="};
+</script>
+<script>
+(function(){
+  'use strict';
+  var CFG = window.__AS_ADMIN__;
+  var enc = new TextEncoder();
+  var dec = new TextDecoder();
+  var state = { vault:null, accounts:null, loadedAt:0, busy:false };
+
+  function $(id){ return document.getElementById(id); }
+  function b64ToBytes(b64){
+    var s = atob(b64.replace(/\s+/g,''));
+    var out = new Uint8Array(s.length);
+    for (var i=0;i<s.length;i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  function bytesToHex(bytes){
+    var h=''; for (var i=0;i<bytes.length;i++) h += ('0'+bytes[i].toString(16)).slice(-2); return h;
+  }
+  function showToast(msg){
+    var t=$('toast'); t.textContent=msg; t.classList.add('show');
+    clearTimeout(showToast._t); showToast._t=setTimeout(function(){ t.classList.remove('show'); },1800);
+  }
+  function fmtTime(ms){
+    if (!ms) return '—';
+    var d = new Date(ms);
+    function p(n){ return (n<10?'0':'')+n; }
+    return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
+  }
+  function remainText(ms){
+    if (ms <= 0) return '已到期';
+    var totalMin = Math.floor(ms/60000);
+    var days = Math.floor(totalMin/1440);
+    var hours = Math.floor((totalMin%1440)/60);
+    var mins = totalMin%60;
+    if (days > 0) return '剩余 '+days+' 天 '+hours+' 小时';
+    if (hours > 0) return '剩余 '+hours+' 小时 '+mins+' 分';
+    return '剩余 '+Math.max(1,mins)+' 分钟';
+  }
+
+  async function derive(password){
+    var material = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+    var bits = await crypto.subtle.deriveBits(
+      {name:'PBKDF2', salt:b64ToBytes(CFG.salt), iterations:CFG.iter, hash:'SHA-256'}, material, 512);
+    var bytes = new Uint8Array(bits);
+    var aesKey = await crypto.subtle.importKey('raw', bytes.slice(0,32), {name:'AES-GCM'}, false, ['decrypt']);
+    return { aesKey:aesKey, verifier:bytesToHex(bytes.slice(32,64)) };
+  }
+  async function unlock(password){
+    var d = await derive(password);
+    if (d.verifier !== CFG.verifier) throw new Error('wrong');
+    var plain = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64ToBytes(CFG.iv)}, d.aesKey, b64ToBytes(CFG.vault));
+    return JSON.parse(dec.decode(plain));
+  }
+
+  /* ---------------- GitHub data repo ---------------- */
+  async function ghGet(path){
+    var url = 'https://api.github.com/repos/'+encodeURIComponent(state.vault.owner)+'/'+
+      encodeURIComponent(state.vault.repo)+'/contents/'+path+'?ref='+encodeURIComponent(state.vault.branch||'main')+
+      '&t='+Date.now();
+    var res = await fetch(url, {headers:{
+      'Authorization':'Bearer '+state.vault.token,
+      'Accept':'application/vnd.github+json',
+      'X-GitHub-Api-Version':'2022-11-28'
+    }});
+    if (!res.ok) throw new Error('GitHub API '+res.status+'：'+(res.status===404?'文件不存在或仓库不可访问':res.statusText));
+    return res.json();
+  }
+  function decodeContent(file){
+    var raw = atob((file.content||'').replace(/\s+/g,''));
+    var bytes = new Uint8Array(raw.length);
+    for (var i=0;i<raw.length;i++) bytes[i] = raw.charCodeAt(i);
+    return dec.decode(bytes);
+  }
+
+  /* ---------------- rendering ---------------- */
+  function setLoading(on){
+    $('skeleton').classList.toggle('hidden', !on);
+    if (on){
+      $('pendingList').classList.add('hidden');
+      $('pendingEmpty').classList.add('hidden');
+      $('countBadge').textContent = '加载中';
+    }
+  }
+  function setError(msg){
+    $('errBanner').classList.toggle('hidden', !msg);
+    if (msg) $('errText').textContent = msg;
+  }
+  function avatarFor(email){
+    var palette = [['#4D6BFE','#7D8CFF'],['#2F9E8F','#4CC6B2'],['#B05A8E','#D786B9'],['#CA7A3B','#EBA05F'],['#6E5BD6','#9585F2'],['#3B82C4','#69A8E4']];
+    var h = 0; for (var i=0;i<email.length;i++) h = (h*31 + email.charCodeAt(i)) >>> 0;
+    var c = palette[h % palette.length];
+    var letter = (email[0]||'A').toUpperCase();
+    return '<div class="avatar" style="background:linear-gradient(135deg,'+c[0]+','+c[1]+')">'+letter+'</div>';
+  }
+  function esc(s){
+    return String(s==null?'':s).replace(/[&<>"']/g, function(ch){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];
+    });
+  }
+  function render(){
+    var accs = state.accounts || [];
+    var now = Date.now();
+    var pending = [], done = [], active = 0;
+    accs.forEach(function(a){
+      var st = a.status || 'active';
+      if (st === 'pending_delete') pending.push(a);
+      else if (st === 'cancelled') done.push(a);
+      else active++;
+    });
+    pending.sort(function(x,y){ return (y.deleteRequestedAt||0)-(x.deleteRequestedAt||0); });
+    done.sort(function(x,y){ return (y.cancelledAt||y.cancelAt||0)-(x.cancelledAt||x.cancelAt||0); });
+    var due = pending.filter(function(a){ return a.cancelAt && now >= a.cancelAt; }).length;
+    $('statPending').textContent = pending.length;
+    $('statDue').textContent = due;
+    $('statDone').textContent = done.length;
+    $('statAll').textContent = accs.length;
+    $('countBadge').textContent = pending.length + ' 个待注销';
+
+    var pl = $('pendingList');
+    if (pending.length === 0){
+      pl.classList.add('hidden');
+      $('pendingEmpty').classList.remove('hidden');
+    } else {
+      $('pendingEmpty').classList.add('hidden');
+      pl.classList.remove('hidden');
+      pl.innerHTML = pending.map(function(a){
+        var left = (a.cancelAt||0) - now;
+        var expired = left <= 0;
+        return '<div class="row">'+avatarFor(a.email||'a')+
+          '<div class="who"><div class="mail">'+esc(a.email||'（未知邮箱）')+'</div>'+
+          '<div class="meta">提交注销：'+fmtTime(a.deleteRequestedAt)+' · 生效时间：'+fmtTime(a.cancelAt)+
+          (a.qq ? ' · QQ '+esc(a.qq) : '')+'</div></div>'+
+          '<div class="state"><span class="pill '+(expired?'due':'wait')+'">'+(expired?'已到期 · 可处理':remainText(left))+'</span>'+
+          '<div class="sub">'+(expired?'等待期已满 7 天':'7 天冷静期内可取消')+'</div></div></div>';
+      }).join('');
+    }
+
+    var dl = $('doneList');
+    $('doneBadge').textContent = done.length + ' 个';
+    if (done.length === 0){
+      dl.classList.add('hidden');
+      $('doneEmpty').classList.remove('hidden');
+    } else {
+      $('doneEmpty').classList.add('hidden');
+      dl.classList.remove('hidden');
+      dl.innerHTML = done.map(function(a){
+        return '<div class="row">'+avatarFor(a.email||'a')+
+          '<div class="who"><div class="mail">'+esc(a.email||'（未知邮箱）')+'</div>'+
+          '<div class="meta">注销生效：'+fmtTime(a.cancelledAt || a.cancelAt)+'</div></div>'+
+          '<div class="state"><span class="pill done">已注销</span></div></div>';
+      }).join('');
+    }
+    $('footTime').textContent = '最近刷新：'+new Date(now).toLocaleString('zh-CN',{hour12:false});
+    $('topSub').textContent = '账号注销申请 · 等待期 7 天 · 共 '+accs.length+' 个账号';
+  }
+
+  async function loadAccounts(){
+    if (state.busy) return;
+    state.busy = true;
+    setError('');
+    setLoading(true);
+    try {
+      var file = await ghGet('accounts.json');
+      var arr = JSON.parse(decodeContent(file));
+      if (!Array.isArray(arr)) throw new Error('accounts.json 格式不正确');
+      state.accounts = arr;
+      state.loadedAt = Date.now();
+      setLoading(false);
+      render();
+    } catch(e){
+      setLoading(false);
+      $('countBadge').textContent = '加载失败';
+      setError('加载账号数据失败：'+(e.message||e));
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  /* ---------------- login / logout ---------------- */
+  async function doLogin(){
+    var pwd = $('pwd').value;
+    var err = $('loginErr');
+    err.textContent = '';
+    if (!pwd){ err.textContent = '请输入管理密码'; return; }
+    var btn = $('loginBtn');
+    btn.disabled = true; btn.textContent = '验证中…';
+    try {
+      if (!window.crypto || !crypto.subtle) throw new Error('当前环境不支持 WebCrypto，请使用 HTTPS 访问');
+      var vault = await unlock(pwd);
+      state.vault = vault;
+      $('pwd').value = '';
+      $('loginView').classList.add('hidden');
+      $('dashView').classList.remove('hidden');
+      window.scrollTo(0,0);
+      await loadAccounts();
+    } catch(e){
+      err.textContent = (e && e.message === 'wrong') ? '密码错误，请重试' : ('登录失败：'+(e.message||e));
+      var card = $('loginCard');
+      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+    } finally {
+      btn.disabled = false; btn.textContent = '进入后台';
+    }
+  }
+  function doLogout(){
+    state.vault = null; state.accounts = null;
+    $('dashView').classList.add('hidden');
+    $('loginView').classList.remove('hidden');
+    $('loginErr').textContent = '';
+    $('pendingList').innerHTML = '';
+    window.scrollTo(0,0);
+  }
+
+  $('loginBtn').addEventListener('click', doLogin);
+  $('pwd').addEventListener('keydown', function(e){ if (e.key === 'Enter') doLogin(); });
+  $('eyeBtn').addEventListener('click', function(){
+    var inp = $('pwd');
+    var show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    $('eyeSlash').style.display = show ? '' : 'none';
+  });
+  $('refreshBtn').addEventListener('click', function(){
+    loadAccounts().then(function(){ if (state.accounts) showToast('已刷新'); });
+  });
+  $('retryBtn').addEventListener('click', loadAccounts);
+  $('logoutBtn').addEventListener('click', doLogout);
+})();
+</script>
+</body>
+</html>
