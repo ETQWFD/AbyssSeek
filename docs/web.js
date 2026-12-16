@@ -116,6 +116,32 @@
   function utf8B64Decode(b64) { return new TextDecoder('utf-8').decode(b64ToBytes(b64)); }
   function utf8B64Encode(text) { return bytesToB64(new TextEncoder().encode(text)); }
 
+  /** Retries the sealed cloud script if the Pages CDN briefly returns 5xx. */
+  function ensureSealedScript() {
+    return new Promise(function (resolve) {
+      if (window.__AS_CLOUD_SEALED__) { resolve(); return; }
+      var tries = 0;
+      function attempt() {
+        if (window.__AS_CLOUD_SEALED__) { resolve(); return; }
+        if (tries >= 4) { resolve(); return; }
+        tries++;
+        var s = document.createElement('script');
+        s.src = 'cloud-web.js?v=1102&retry=' + tries + '-' + Date.now();
+        s.async = true;
+        s.onload = function () {
+          if (window.__AS_CLOUD_SEALED__) resolve();
+          else setTimeout(attempt, 500);
+        };
+        s.onerror = function () {
+          if (s.parentNode) s.parentNode.removeChild(s);
+          setTimeout(attempt, 700);
+        };
+        document.head.appendChild(s);
+      }
+      attempt();
+    });
+  }
+
   /** Decrypts the sealed cloud credential (AES-256-GCM + PBKDF2-SHA256) with WebCrypto. */
   async function unsealCloudConfig() {
     if (hasLocalCloud || (CFG.token && CFG.token.length > 0)) return;
@@ -1915,6 +1941,7 @@
   }
 
   async function init() {
+    await ensureSealedScript();
     await unsealCloudConfig();
     applyTheme(localStorage.getItem(LS.theme) || 'system');
     applyFont(localStorage.getItem(LS.font) || '15');
