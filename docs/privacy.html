@@ -3,86 +3,82 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#06121F" />
+<meta name="theme-color" content="#ffffff" />
 <title>隐私政策 · AbyssSeek</title>
 <style>
-:root{--bg:#06121F;--bgTop:#0B2638;--panel:#0A1B29;--line:#1B3245;--text:#E7F2FB;--body:#CBDBE8;--dim:#8FA7BA;--accent:#8FD3F4;--th:#0B2233;--foot:#6C8499}
-html.light{--bg:#F7F8FA;--bgTop:#FFFFFF;--panel:#FFFFFF;--line:#E6E8EB;--text:#17181A;--body:#2A2D33;--dim:#6A6D73;--accent:#4D6BFE;--th:#F0F1F4;--foot:#9A9DA4}
-html.app-dark{--bg:#1A1A1C;--bgTop:#1A1A1C;--panel:#262629;--line:#38383D;--text:#ECECEE;--body:#C9C9CE;--dim:#A5A5AC;--accent:#8AA2FF;--th:#262629;--foot:#707078}
-*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(1200px 600px at 50% -200px,var(--bgTop) 0%,var(--bg) 60%);color:var(--text);
-font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;line-height:1.9}
-.wrap{max-width:780px;margin:0 auto;padding:46px 22px 80px}
-.brand{font-size:12.5px;letter-spacing:.22em;color:var(--dim);text-transform:uppercase}
-h1{font-size:30px;line-height:1.35;margin:24px 0 8px;font-weight:600;letter-spacing:.02em}
-.meta{color:var(--dim);font-size:12.5px;margin-bottom:28px}
-h2{font-size:17.5px;margin:34px 0 10px;color:var(--accent);font-weight:600}
-p,li{font-size:14.5px;color:var(--body)}
-ul{padding-left:20px}
-li{margin:4px 0}
-table{width:100%;border-collapse:collapse;margin:14px 0 6px;font-size:13.5px}
-th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
-th{background:var(--th);color:var(--accent);font-weight:500;white-space:nowrap}
-a{color:var(--accent);text-decoration:none}
-.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;color:var(--dim);font-size:13px;margin:18px 0}
-.nav{margin:30px 0 0;padding:16px 0 0;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
-.nav a{margin-right:14px;white-space:nowrap}
-footer{margin-top:42px;padding-top:16px;border-top:1px solid var(--line);color:var(--foot);font-size:12px}
-.hero{text-align:center;padding:26px 0 10px}
-.hero h1{font-size:38px;margin:10px 0}
-.hero .sub{color:var(--dim);font-size:14px;letter-spacing:.08em}
-.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:28px 0}
-.links a{display:block;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;color:var(--text);font-size:14.5px}
-.links a span{display:block;color:var(--dim);font-size:12px;margin-top:4px}
-@media(max-width:520px){h1{font-size:24px}.hero h1{font-size:31px}.wrap{padding:32px 18px 60px}th,td{padding:8px 9px}}
+:root{--bg:#ffffff;--text:#333333;--muted:#8c8c8c;--link:#4183c4;--rule:#e7e7e7;--code:#f4f4f5}
+html.app-dark{--bg:#121213;--text:#E4E4E6;--muted:#8E8E92;--link:#6E9BFF;--rule:#2E2E31;--code:#1E1E1F}
+html.light{--bg:#ffffff;--text:#333333;--muted:#8c8c8c;--link:#4183c4;--rule:#e7e7e7;--code:#f4f4f5}
+html{font-size:16px;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--text);
+font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+line-height:1.6}
+#write{max-width:860px;margin:0 auto;padding:30px 30px 100px;word-wrap:break-word;overflow-wrap:break-word}
+@media only screen and (min-width:1400px){#write{max-width:1024px}}
+@media only screen and (max-width:500px){#write{padding-left:20px;padding-right:20px}}
+h1,h2,h3,h4{font-weight:700;line-height:1.4;margin:1rem 0}
+h1{font-size:2.25em;line-height:1.2;text-align:center}
+h2{font-size:1.75em;line-height:1.225}
+h3{font-size:1.5em;line-height:1.43}
+p,ul,ol{margin:.6em 0}
+#write p{margin:1.05em 0}
+ul,ol{padding-left:30px}
+li{margin:.25em 0}
+a{color:var(--link);text-decoration:none}
+a u{text-decoration:underline}
+strong{font-weight:700}
+hr{height:2px;margin:16px 0;background:var(--rule);border:0}
+.meta{color:var(--muted)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:2px 5px;border-radius:4px;font-size:.9em}
+table{border-collapse:collapse;width:100%;margin:1em 0;font-size:.95em}
+th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-weight:700}
+blockquote{margin:20px 0;padding:10px 20px;border-left:5px solid var(--rule);color:var(--muted)}
+blockquote p{margin:0}
+.index-links{list-style:none;padding:0;margin:1.4em 0}
+.index-links li{margin:0;border-bottom:1px solid var(--rule)}
+.index-links a{display:block;padding:.95em 2px;color:var(--text);font-size:1.05em}
+.index-links a span{display:block;color:var(--muted);font-size:.82em;margin-top:2px}
 </style>
 </head>
-<body>
-<div class="wrap">
-<div class="brand">ABYSSEEK · 渊索</div>
-
-<h1>隐私政策</h1>
-<div class="meta">更新日期：2026 年 12 月 15 日　·　生效日期：2026 年 12 月 15 日</div>
-<div class="note">我们坚持"本地优先"：AbyssSeek 不设账号服务器，不接入广告与统计 SDK，对话与设置默认只保存在你的设备上。</div>
-
-<h2>一、我们处理哪些信息</h2>
+<body class="d-export">
+<div id="write">
+<h1 style="text-align:center">AbyssSeek 隐私政策</h1>
+<p class="meta" style="text-align:left">更新日期：2026年12月16日</p>
+<p class="meta" style="text-align:left">生效日期：2026年12月16日</p>
+<p style="text-align:left">AbyssSeek 渊索团队（以下简称“我们”）深知个人信息对您的重要性。本政策说明您在使用 AbyssSeek 客户端（以下简称“本服务”）时，我们如何对待您的信息。<strong>本服务坚持“本地优先”：不设账号服务器，不接入广告与统计 SDK，对话与设置默认只保存在您的设备上。</strong></p>
+<p style="text-align:left">请您在使用本服务前仔细阅读并理解本政策。本政策中的大写或加粗词语与《AbyssSeek 用户协议》中的含义一致。</p>
+<h2 style="text-align:left">1.我们处理哪些信息</h2>
+<p style="text-align:left">1.1 为向您提供本服务的核心功能，下列信息会保存在您的设备本地：</p>
 <ul>
-<li><strong>对话内容</strong>：你输入的文字、选择的图片与文件名称，以及模型返回的内容，用于在本机展示会话记录。</li>
-<li><strong>应用设置</strong>：主题、字体大小、语言、深度思考 / 智能搜索开关等偏好。</li>
-<li><strong>你主动填写的账号信息</strong>：昵称，仅用于「账号管理」页面展示。</li>
-<li><strong>模型服务配置</strong>：API 地址、API Key、模型名称，用于向你所选择的服务发起请求。</li>
+<li><strong>对话内容</strong>：您输入的文字、选择的图片与文件名称，以及模型服务返回的内容，用于在本机展示会话记录。</li>
+<li><strong>应用设置</strong>：主题、语言、字体大小、深度思考 / 智能搜索开关等偏好。</li>
+<li><strong>您主动填写的账号信息</strong>：昵称，仅用于「账号管理」与侧边栏展示。</li>
+<li><strong>模型服务配置</strong>：API 地址、API Key、模型名称，用于向您选择的服务发起请求。</li>
 </ul>
-<p>我们不收集设备标识符、位置信息、通讯录、应用列表，也不进行用户画像或广告投放。</p>
-
-<h2>二、信息如何存储</h2>
-<p>上述信息保存在本应用的私有存储空间（SharedPreferences 与应用缓存目录）中，不会上传至我们的服务器。图片与文件仅在你主动选择时复制到本机缓存目录。</p>
-
-<h2>三、信息何时会离开设备</h2>
+<p style="text-align:left">1.2 我们不会收集设备标识符、位置信息、通讯录、应用列表、剪贴板内容，也不进行用户画像或广告投放。本服务不设账号体系，我们不会获取您的手机号码、电子邮箱等身份信息。</p>
+<h2 style="text-align:left">2.信息如何存储</h2>
+<p style="text-align:left">2.1 上述信息保存在本应用的私有存储空间（SharedPreferences 与应用缓存目录）中，不会上传至我们的服务器。图片与文件仅在你主动选择时复制到本机缓存目录。</p>
+<p style="text-align:left">2.2 我们会在实现本政策所述目的所必需的期限内保留您的信息，法律法规另有规定的除外。您可以通过卸载应用或清除应用数据删除全部本地信息。</p>
+<h2 style="text-align:left">3.信息何时会离开设备</h2>
+<p style="text-align:left">在以下情形中，必要的信息会离开您的设备，均以您的主动操作为前提：</p>
 <ul>
-<li><strong>你发送消息时</strong>：对话文本会发送至你在设置中配置的模型服务地址。该服务由你自行选择，其数据处理规则适用该服务提供方的隐私政策。</li>
-<li><strong>你使用语音输入时</strong>：音频由设备系统的语音识别服务处理，具体规则以系统服务提供方为准。</li>
-<li><strong>你打开协议页面时</strong>：页面由 GitHub Pages / jsDelivr 提供，相应服务可能记录 IP、User-Agent 等常规访问日志。</li>
+<li><strong>您发送消息时</strong>：对话文本（以及您附加的图片）会发送至您在设置中配置的模型服务地址。该服务由您自行选择，其数据处理规则适用该服务提供方的隐私政策，请您在使用前仔细阅读。</li>
+<li><strong>您使用语音输入时</strong>：音频由设备系统的语音识别服务处理，具体规则以系统服务提供方为准。</li>
+<li><strong>您打开协议页面时</strong>：页面由 GitHub Pages / jsDelivr 提供，相应服务可能记录 IP、User-Agent 等常规访问日志。</li>
 </ul>
+<h2 style="text-align:left">4.系统权限</h2>
+<p style="text-align:left">4.1 本应用仅申请实现核心功能所必需的权限：网络访问与网络状态用于向您配置的模型服务发送请求及加载协议页面；麦克风权限仅在你长按话筒使用语音输入时启用。拍照、相册与文件通过系统相机 / 文件选择器完成，本应用不申请存储权限，也不会在后台读取您的照片或文件。</p>
+<p style="text-align:left">4.2 上述权限均可在系统设置中随时撤回，撤回授权不影响其他功能的使用。</p>
+<h2 style="text-align:left">5.信息的删除</h2>
+<p style="text-align:left">您可以通过「设置 → 数据管理 → 删除所有历史对话」清除全部会话记录；通过「设置 → 账号管理」修改本地昵称；卸载应用会删除本机保存的全部设置与数据。删除后相关信息将不可恢复，请谨慎操作。</p>
+<h2 style="text-align:left">6.未成年人保护</h2>
+<p style="text-align:left">若您是未满 14 周岁的儿童，请在监护人陪同下阅读本政策并使用本应用。我们不会主动收集未成年人的个人信息。若您是未成年人的监护人，对未成年人使用本服务有任何疑问或建议，可通过本政策公布的方式与我们联系。</p>
+<h2 style="text-align:left">7.政策更新</h2>
+<p style="text-align:left">当本应用的功能或数据处理方式发生变化时，我们会更新本政策并在本页面公示。重大变更将以应用内提示等合理方式告知。未经您明确同意，我们不会削减您按照本政策所享有的权利。</p>
+<h2 style="text-align:left">8.联系我们</h2>
+<p style="text-align:left">如您对本政策或个人信息保护相关事宜有任何疑问、意见或建议，可通过邮箱 <a href="mailto:et2416444244@outlook.com">et2416444244@outlook.com</a> 与 AbyssSeek 渊索团队联系。我们将在收到后 15 个工作日内予以答复。</p>
 
-<h2>四、系统权限</h2>
-<p>本应用仅申请网络访问与麦克风权限；拍照、相册与文件通过系统选择器完成，不会额外申请存储权限。你可以随时在系统设置中撤回授权。</p>
-
-<h2>五、信息的删除</h2>
-<p>你可以通过「设置 → 数据管理 → 删除所有历史对话」清除全部会话；卸载应用也会删除本机保存的全部设置与数据。</p>
-
-<h2>六、未成年人保护</h2>
-<p>若你是未满 14 周岁的未成年人，请在监护人陪同下阅读本政策并使用本应用。我们不会主动收集未成年人的个人信息。</p>
-
-<h2>七、政策更新</h2>
-<p>当本应用的功能或数据处理方式发生变化时，我们会更新本政策并在本页面公示。重大变更将以应用内提示的方式告知。</p>
-
-<h2>八、联系我们</h2>
-<p>隐私相关问题请联系：<a href="mailto:et2416444244@outlook.com">et2416444244@outlook.com</a>。</p>
-
-<div class="nav">
-<a href="terms.html">用户协议</a><a href="privacy.html">隐私政策</a><a href="third-party.html">第三方信息共享清单</a><a href="personal-info.html">个人信息收集清单</a><a href="permissions.html">应用权限</a><a href="help.html">帮助与反馈</a>
-</div>
-<footer>© 2026 AbyssSeek 渊索团队 · 本页面由 GitHub Pages 托管</footer>
 </div>
 </body>
 </html>
