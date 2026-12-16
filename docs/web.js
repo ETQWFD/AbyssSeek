@@ -10,17 +10,26 @@
     theme: 'abyss_web_theme_v1',
     font: 'abyss_web_font_v1'
   };
-  var CFG = window.AbyssCloudConfig || {};
   var CLOUD_LS = 'abyss_web_cloud_v1';
+  var CLOUD_PASS = 'AbyssSeek-WebVault-v1|YuanSuo|2026';
+  var CFG = { owner: 'ETQWFD', repo: 'AbyssSeek-Cloud', branch: 'main', token: '' };
+  var hasLocalCloud = false;
   try {
+    if (window.AbyssCloudConfig) {
+      CFG.owner = window.AbyssCloudConfig.owner || CFG.owner;
+      CFG.repo = window.AbyssCloudConfig.repo || CFG.repo;
+      CFG.branch = window.AbyssCloudConfig.branch || CFG.branch;
+      CFG.token = window.AbyssCloudConfig.token || '';
+    }
     var localCloud = JSON.parse(localStorage.getItem(CLOUD_LS) || 'null');
     if (localCloud && localCloud.token) {
       CFG = {
-        owner: localCloud.owner || CFG.owner || 'ETQWFD',
-        repo: localCloud.repo || CFG.repo || 'AbyssSeek-Cloud',
-        branch: localCloud.branch || CFG.branch || 'main',
+        owner: localCloud.owner || CFG.owner,
+        repo: localCloud.repo || CFG.repo,
+        branch: localCloud.branch || CFG.branch,
         token: localCloud.token
       };
+      hasLocalCloud = true;
     }
   } catch (ignoredCloud) {}
   var QR_TTL = 120000;
@@ -106,6 +115,35 @@
   }
   function utf8B64Decode(b64) { return new TextDecoder('utf-8').decode(b64ToBytes(b64)); }
   function utf8B64Encode(text) { return bytesToB64(new TextEncoder().encode(text)); }
+
+  /** Decrypts the sealed cloud credential (AES-256-GCM + PBKDF2-SHA256) with WebCrypto. */
+  async function unsealCloudConfig() {
+    if (hasLocalCloud || (CFG.token && CFG.token.length > 0)) return;
+    var s = window.__AS_CLOUD_SEALED__;
+    if (!s || !s.ct || !s.iv || !s.salt) return;
+    if (!window.crypto || !window.crypto.subtle) return;
+    try {
+      var enc = new TextEncoder();
+      var baseKey = await crypto.subtle.importKey('raw', enc.encode(CLOUD_PASS), 'PBKDF2', false, ['deriveKey']);
+      var aes = await crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: b64ToBytes(s.salt), iterations: Number(s.iter) || 150000, hash: 'SHA-256' },
+        baseKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      var plain = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: b64ToBytes(s.iv), tagLength: 128 },
+        aes, b64ToBytes(s.ct));
+      var obj = JSON.parse(new TextDecoder().decode(plain));
+      if (obj && obj.token) {
+        CFG = {
+          owner: obj.owner || 'ETQWFD',
+          repo: obj.repo || 'AbyssSeek-Cloud',
+          branch: obj.branch || 'main',
+          token: obj.token
+        };
+      }
+    } catch (e) {
+      // Decryption failure falls back to the connection dialog.
+    }
+  }
 
   async function cloudGet(path) {
     if (!cloudReady()) throw new CloudError('云端服务未配置，请检查 cloud-web.js', 0, 0);
@@ -1876,15 +1914,23 @@
     });
   }
 
-  function init() {
+  async function init() {
+    await unsealCloudConfig();
     applyTheme(localStorage.getItem(LS.theme) || 'system');
     applyFont(localStorage.getItem(LS.font) || '15');
     bindWelcome();
     bindAppEvents();
     bindGlobalEvents();
 
+    // Keep conversations in step with the phone while the page stays open.
+    setInterval(function () {
+      if (state.account && !state.sending && document.visibilityState !== 'hidden') pullCloudChats();
+    }, 15000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && state.account && !state.sending && cloudReady()) pullCloudChats();
+    });
+
     if (!cloudReady()) {
-      // Public site carries no private data-repo token; ask once for a repo-scoped PAT.
       showView('welcome');
       setTimeout(showCloudSetup, 220);
       return;

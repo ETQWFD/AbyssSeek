@@ -1,1 +1,1 @@
-window.AbyssCloudConfig={owner:"ETQWFD",repo:"AbyssSeek-Cloud",branch:"main",token:""};
+(function(){window.__AS_CLOUD_SEALED__={v:1,alg:"AES-256-GCM",kdf:"PBKDF2-SHA256",iter:150000,salt:"ceq2idtdMiQNjKo2zfQtlA==",iv:"CPOWFN65Wtj/WDYD",ct:"XFiIdcArDCy45yQduWnwSAndaybu6M67TdFrKWE6thlS//eMMI1HzxQxgYePXRgoZPlVTSn0m30ZG8JaunVmkHJfYe8U2COdcBBWTwcfZs8OJEmtzcRLbs14gf8OhVmMbSmo3dPOdM0PzhHOLRgFq31CrcKgggyCIczBmfHz"};})();
