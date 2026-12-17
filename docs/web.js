@@ -187,6 +187,61 @@
       attempt();
     });
   }
+  /** Retries the 26-language bundle if the static host briefly returns 5xx. */
+  function ensureI18nScript() {
+    return new Promise(function (resolve) {
+      function done() {
+        if (window.__AS_I18N__ && window.__AS_I18N__.codes && window.__AS_I18N__.codes.length > 1) {
+          I18N = window.__AS_I18N__;
+          resolve(true);
+          return true;
+        }
+        return false;
+      }
+      if (done()) return;
+      var tries = 0;
+      function attempt() {
+        if (done()) return;
+        if (tries >= 8) { resolve(false); return; }
+        tries++;
+        var s = document.createElement('script');
+        s.src = 'web/i18n.js?v=1200&retry=' + tries + '-' + Date.now();
+        s.async = true;
+        s.onload = function () { if (!done()) setTimeout(attempt, 400); };
+        s.onerror = function () {
+          if (s.parentNode) s.parentNode.removeChild(s);
+          setTimeout(attempt, 500 + tries * 180);
+        };
+        document.head.appendChild(s);
+      }
+      attempt();
+    });
+  }
+  /** Retries the local QR renderer bundle if the static host briefly returns 5xx. */
+  function ensureQrcodeLib() {
+    return new Promise(function (resolve) {
+      if (typeof window.qrcode === 'function') { resolve(true); return; }
+      var tries = 0;
+      function attempt() {
+        if (typeof window.qrcode === 'function') { resolve(true); return; }
+        if (tries >= 8) { resolve(false); return; }
+        tries++;
+        var s = document.createElement('script');
+        s.src = 'web/vendor/qrcode.min.js?retry=' + tries + '-' + Date.now();
+        s.async = true;
+        s.onload = function () {
+          if (typeof window.qrcode === 'function') resolve(true);
+          else setTimeout(attempt, 400);
+        };
+        s.onerror = function () {
+          if (s.parentNode) s.parentNode.removeChild(s);
+          setTimeout(attempt, 500 + tries * 180);
+        };
+        document.head.appendChild(s);
+      }
+      attempt();
+    });
+  }
   /** Retries the brand logo if the static host briefly returns 5xx. */
   function ensureLogoLoaded() {
     $$('img.brand-logo, #welcomeHero img, .side-brand img').forEach(function (img) {
@@ -897,6 +952,13 @@
   async function startQrLogin(presetSid, presetKey) {
     stopQrLogin(false);
     if (state.view !== 'qr') showView('qr');
+    var hasQrLib = await ensureQrcodeLib();
+    if (!hasQrLib) {
+      setQrCard('error', t('登录失败'), t('网络异常，请检查你的网络状况'));
+      var retryBtn = $('#qrRefreshBtn'); if (retryBtn) retryBtn.classList.remove('hidden');
+      return;
+    }
+    if (state.view !== 'qr') return;
     var qr = { alive: true, sid: '', key: '', doc: null, sha: '', polling: false, handled: false, pollTimer: 0, tickTimer: 0 };
     state.qr = qr;
     setQrCard('loading', t('使用手机 App 扫一扫'), t('打开 AbyssSeek → 设置 → 扫一扫'));
@@ -2248,7 +2310,7 @@
 
   async function init() {
     ensureLogoLoaded();
-    await ensureSealedScript();
+    await Promise.all([ensureSealedScript(), ensureI18nScript(), ensureQrcodeLib()]);
     await unsealCloudConfig();
     initFontPrefs();
     applyTheme(localStorage.getItem(LS.theme) || 'system');
