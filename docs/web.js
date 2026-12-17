@@ -2319,6 +2319,7 @@
     bindWelcome();
     bindAppEvents();
     bindGlobalEvents();
+    document.documentElement.setAttribute('data-as-ready', '1');
 
     // Keep conversations in step with the phone while the page stays open.
     setInterval(function () {
