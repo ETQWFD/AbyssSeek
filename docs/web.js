@@ -13,28 +13,8 @@
     fontScale: 'abyss_web_font_scale_v1',
     oldFont: 'abyss_web_font_v1'
   };
-  var CLOUD_LS = 'abyss_web_cloud_v1';
   var CLOUD_PASS = 'AbyssSeek-WebVault-v1|YuanSuo|2026';
   var CFG = { owner: 'ETQWFD', repo: 'AbyssSeek-Cloud', branch: 'main', token: '' };
-  var hasLocalCloud = false;
-  try {
-    if (window.AbyssCloudConfig) {
-      CFG.owner = window.AbyssCloudConfig.owner || CFG.owner;
-      CFG.repo = window.AbyssCloudConfig.repo || CFG.repo;
-      CFG.branch = window.AbyssCloudConfig.branch || CFG.branch;
-      CFG.token = window.AbyssCloudConfig.token || '';
-    }
-    var localCloud = JSON.parse(localStorage.getItem(CLOUD_LS) || 'null');
-    if (localCloud && localCloud.token) {
-      CFG = {
-        owner: localCloud.owner || CFG.owner,
-        repo: localCloud.repo || CFG.repo,
-        branch: localCloud.branch || CFG.branch,
-        token: localCloud.token
-      };
-      hasLocalCloud = true;
-    }
-  } catch (ignoredCloud) {}
   var QR_TTL = 120000;
   var APP_VERSION = '1.2.0';
 
@@ -189,7 +169,7 @@
       var tries = 0;
       function attempt() {
         if (window.__AS_CLOUD_SEALED__) { resolve(); return; }
-        if (tries >= 4) { resolve(); return; }
+        if (tries >= 8) { resolve(); return; }
         tries++;
         var s = document.createElement('script');
         s.src = 'cloud-web.js?v=1200&retry=' + tries + '-' + Date.now();
@@ -200,17 +180,28 @@
         };
         s.onerror = function () {
           if (s.parentNode) s.parentNode.removeChild(s);
-          setTimeout(attempt, 700);
+          setTimeout(attempt, 500 + tries * 180);
         };
         document.head.appendChild(s);
       }
       attempt();
     });
   }
+  /** Retries the brand logo if the static host briefly returns 5xx. */
+  function ensureLogoLoaded() {
+    $$('img.brand-logo, #welcomeHero img, .side-brand img').forEach(function (img) {
+      img.addEventListener('error', function () {
+        var n = Number(img.getAttribute('data-logo-retry') || '0');
+        if (n >= 3) return;
+        img.setAttribute('data-logo-retry', String(n + 1));
+        setTimeout(function () { img.src = 'assets/logo.png?v=1200&r=' + Date.now(); }, 650 * (n + 1));
+      });
+    });
+  }
 
   /** Decrypts the sealed cloud credential (AES-256-GCM + PBKDF2-SHA256) with WebCrypto. */
   async function unsealCloudConfig() {
-    if (hasLocalCloud || (CFG.token && CFG.token.length > 0)) return;
+    if (CFG.token && CFG.token.length > 0) return;
     var s = window.__AS_CLOUD_SEALED__;
     if (!s || !s.ct || !s.iv || !s.salt) return;
     if (!window.crypto || !window.crypto.subtle) return;
@@ -448,7 +439,7 @@
     window.scrollTo(0, 0);
   }
   function ensureAgreed() {
-    if (!cloudReady()) { showCloudSetup(); return false; }
+    if (!cloudReady()) { showCloudUnavailable(); return false; }
     var box = $('#agreeBox');
     if (box && box.checked) return true;
     var line = $('.agree-line');
@@ -510,62 +501,21 @@
   }
 
   /* ================================================================
-   *  云端连接（正常由加密配置自动完成；仅在解密失败时作为兜底）
+   *  云端连接（由加密配置自动完成；加载失败时只提示重试）
    * ================================================================ */
-  var cloudSetupOpen = false;
-  function showCloudSetup() {
+  function showCloudUnavailable() {
     if (cloudReady()) return;
-    cloudSetupOpen = true;
     openModal(
       '<div class="modal-card rel">' +
-        '<div class="modal-title">连接 AbyssSeek 云端</div>' +
-        '<div class="modal-body">' +
-          '<p>网页版与手机 App 共用私有数据仓库中的账号与对话。请粘贴一次<strong>仅授权数据仓库</strong>的 GitHub 细粒度访问令牌（Fine-grained PAT），它只保存在当前浏览器中。</p>' +
-          '<div class="config-field"><span class="field-label">GitHub 访问令牌</span>' +
-            '<input id="cloudTokenInput" class="field" type="password" autocomplete="off" placeholder="github_pat_…"></div>' +
-          '<div id="cloudSetupError" class="form-error" role="alert"></div>' +
-          '<div class="config-hint">获取方式：GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token，Repository access 仅选择 <strong>ETQWFD/AbyssSeek-Cloud</strong>，Repository permissions 仅将 <strong>Contents</strong> 设为 <strong>Read and write</strong>。请勿粘贴拥有其他仓库权限的令牌。</div>' +
-        '</div>' +
+        '<div class="modal-title">' + esc(t('云端账号服务暂不可用')) + '</div>' +
+        '<div class="modal-body"><p>' + esc(t('网络异常，请检查你的网络状况')) + '</p></div>' +
         '<div class="modal-actions">' +
-          '<button type="button" class="plain" data-act="cloud-later">稍后设置</button>' +
-          '<button type="button" data-act="cloud-save">验证并连接</button>' +
+          '<button type="button" class="plain" data-act="cloud-reload">' + esc(t('确认')) + '</button>' +
         '</div>' +
       '</div>',
       { dismissible: false }
     );
-    $('[data-act="cloud-later"]').addEventListener('click', function () {
-      cloudSetupOpen = false;
-      closeModal();
-    });
-    $('[data-act="cloud-save"]').addEventListener('click', async function () {
-      var btn = this;
-      var err = $('#cloudSetupError');
-      var tok = ($('#cloudTokenInput').value || '').trim();
-      err.textContent = '';
-      if (!tok) { err.textContent = '请输入 GitHub 访问令牌'; return; }
-      if (!/^(github_pat_|ghp_|gho_|ghu_|ghs_)/.test(tok)) { err.textContent = '令牌格式不正确'; return; }
-      btn.disabled = true;
-      btn.textContent = '正在验证…';
-      try {
-        var owner = CFG.owner || 'ETQWFD', repo = CFG.repo || 'AbyssSeek-Cloud', branch = CFG.branch || 'main';
-        var hdr = { 'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
-        var r1 = await fetch('https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo), { headers: hdr, cache: 'no-store' });
-        if (!r1.ok) throw new Error(r1.status === 401 ? '令牌无效或已过期' : r1.status === 404 ? '无法访问数据仓库，请确认令牌已授权 ETQWFD/AbyssSeek-Cloud' : '云端验证失败：HTTP ' + r1.status);
-        var meta = await r1.json();
-        if (!meta.permissions || !meta.permissions.pull) throw new Error('令牌没有该数据仓库的读取权限');
-        if (!meta.permissions.push) throw new Error('令牌需要 Contents 读写权限，请将 Contents 设为 Read and write');
-        var r2 = await fetch('https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo) + '/contents/accounts.json?ref=' + encodeURIComponent(branch) + '&_=' + Date.now(), { headers: hdr, cache: 'no-store' });
-        if (!r2.ok) throw new Error('无法读取云端账号数据：HTTP ' + r2.status);
-        localStorage.setItem(CLOUD_LS, JSON.stringify({ owner: owner, repo: repo, branch: branch, token: tok }));
-        cloudSetupOpen = false;
-        location.reload();
-      } catch (e) {
-        err.textContent = (e && e.message) ? e.message : '验证失败，请检查网络后重试';
-        btn.disabled = false;
-        btn.textContent = '验证并连接';
-      }
-    });
-    setTimeout(function () { var i = $('#cloudTokenInput'); if (i) i.focus(); }, 80);
+    $('[data-act="cloud-reload"]').addEventListener('click', function () { location.reload(); });
   }
   function confirmDialog(opts) {
     openModal(
@@ -709,11 +659,6 @@
    *  登录页交互
    * ================================================================ */
   function bindWelcome() {
-    $('#btnGithub').addEventListener('click', function () {
-      if (!ensureAgreed()) return;
-      infoDialog(t('GitHub 登录即将开放'),
-        '<p>' + esc(t('GitHub 登录仍在等待审核，完成后即可使用。当前请先使用邮箱登录。')) + '</p>');
-    });
     $('#btnEmail').addEventListener('click', function () {
       if (!ensureAgreed()) return;
       $('#emailError').textContent = '';
@@ -1211,7 +1156,7 @@
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
         if (!k) continue;
-        if (k.indexOf('abyss_web_api_v1_') === 0) drop.push(k);
+        if (k.indexOf('abyss_web_api_v1_') === 0 || k === 'abyss_web_cloud_v1') drop.push(k);
       }
       drop.forEach(function (k) { localStorage.removeItem(k); });
     } catch (e) {}
@@ -2302,6 +2247,7 @@
   }
 
   async function init() {
+    ensureLogoLoaded();
     await ensureSealedScript();
     await unsealCloudConfig();
     initFontPrefs();
@@ -2322,7 +2268,7 @@
 
     if (!cloudReady()) {
       showView('welcome');
-      setTimeout(showCloudSetup, 220);
+      setTimeout(showCloudUnavailable, 180);
       return;
     }
 
