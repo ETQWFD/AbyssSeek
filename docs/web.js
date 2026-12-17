@@ -16,7 +16,7 @@
   var CLOUD_PASS = 'AbyssSeek-WebVault-v1|YuanSuo|2026';
   var CFG = { owner: 'ETQWFD', repo: 'AbyssSeek-Cloud', branch: 'main', token: '' };
   var QR_TTL = 120000;
-  var APP_VERSION = '1.3.0';
+  var APP_VERSION = '1.3.1';
   var GH_OWNER = 'ETQWFD', GH_REPO = 'AbyssSeek', GH_WORKFLOW = 'gh-login.yml';
   var FALLBACK_CODES = ['zh-CN','zh-Hant','en-US','ja','ko','es','fr','de','it','pt-BR','ru','uk','pl','nl','tr','ar','fa','he','hi','bn','th','vi','id','ms','az','ka'];
   var FALLBACK_NAMES = ['中文(简体中文)','中文(繁體中文)','English','日本語','한국어','español','français','Deutsch','italiano','português (Brasil)','русский','українська','polski','Nederlands','Türkçe','العربية','فارسی','עברית','हिन्दी','বাংলা','ไทย','Tiếng Việt','Indonesia','Melayu','azərbaycan','ქართული'];
@@ -39,6 +39,7 @@
     syncAgain: false,
     syncTimer: 0,
     modalDismissible: false,
+    modalReturn: false,
     avatarDataUrl: '',
     loginBusy: false
   };
@@ -94,6 +95,7 @@
     $$('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
     $$('[data-i18n-ph]').forEach(function (el) { el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph'))); });
     $$('[data-i18n-aria]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
+    $$('[data-i18n-title]').forEach(function (el) { el.setAttribute('title', t(el.getAttribute('data-i18n-title'))); });
     var sb = $('#settingsBtn'); if (sb) sb.setAttribute('title', t('设置'));
     var ab = $('#attachBtn'); if (ab) ab.setAttribute('title', t('选择图片'));
     var pi = $('#imgPreview img'); if (pi) pi.setAttribute('alt', t('图片'));
@@ -190,7 +192,7 @@
         if (tries >= 8) { resolve(); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'cloud-web.js?v=1300&retry=' + tries + '-' + Date.now();
+        s.src = 'cloud-web.js?v=1301&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () {
           if (window.__AS_CLOUD_SEALED__) resolve();
@@ -223,7 +225,7 @@
         if (tries >= 8) { resolve(false); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'web/i18n.js?v=1300&retry=' + tries + '-' + Date.now();
+        s.src = 'web/i18n.js?v=1301&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () { if (!done()) setTimeout(attempt, 400); };
         s.onerror = function () {
@@ -267,7 +269,7 @@
         var n = Number(img.getAttribute('data-logo-retry') || '0');
         if (n >= 3) return;
         img.setAttribute('data-logo-retry', String(n + 1));
-        setTimeout(function () { img.src = 'assets/logo.png?v=1300&r=' + Date.now(); }, 650 * (n + 1));
+        setTimeout(function () { img.src = 'assets/logo.png?v=1301&r=' + Date.now(); }, 650 * (n + 1));
       });
     });
   }
@@ -574,11 +576,12 @@
     root.classList.remove('hidden');
     root.setAttribute('aria-hidden', 'false');
     state.modalDismissible = opts.dismissible !== false;
+    state.modalReturn = !!opts.returnToSettings;
     root.onclick = function (e) {
-      if (e.target === root && state.modalDismissible) closeModal();
+      if (e.target === root && state.modalDismissible) dismissModal();
     };
     $$('[data-close-modal]', root).forEach(function (b) {
-      b.addEventListener('click', closeModal);
+      b.addEventListener('click', dismissModal);
     });
     return root;
   }
@@ -588,6 +591,13 @@
     root.classList.add('hidden');
     root.innerHTML = '';
     root.onclick = null;
+    state.modalReturn = false;
+  }
+  /** 关闭设置项子弹窗时回到设置页，而不是直接落回对话页。 */
+  function dismissModal() {
+    var backToSettings = state.modalReturn && !!state.account;
+    closeModal();
+    if (backToSettings) openSettings();
   }
 
   /* ================================================================
@@ -616,9 +626,12 @@
           '<button type="button" class="plain" data-act="cancel">' + esc(opts.cancelText || t('取消')) + '</button>' +
           '<button type="button" class="' + (opts.danger ? 'danger' : '') + '" data-act="ok">' + esc(opts.okText || t('确定')) + '</button>' +
         '</div>' +
-      '</div>'
+      '</div>',
+      { dismissible: true, returnToSettings: !!opts.returnToSettings }
     );
-    $('[data-act="cancel"]').addEventListener('click', closeModal);
+    $('[data-act="cancel"]').addEventListener('click', function () {
+      if (state.modalReturn) dismissModal(); else closeModal();
+    });
     $('[data-act="ok"]').addEventListener('click', function () {
       closeModal();
       if (opts.onOk) opts.onOk();
@@ -664,7 +677,7 @@
         '<div class="choice-divider"></div>' +
         '<button type="button" class="choice-confirm" data-choice-ok>' + esc(t('确认')) + '</button>' +
       '</div>',
-      { dismissible: true }
+      { dismissible: true, returnToSettings: !!opts.returnToSettings }
     );
     var selected = opts.current;
     var list = $('.choice-list');
@@ -737,8 +750,9 @@
   function applyFont(follow, scale) {
     var f = follow == null ? fontFollow() : follow;
     var s = scale == null ? fontScale() : scale;
-    var px = 15 * effectiveScale(f, s);
-    document.documentElement.style.setProperty('--chat-font', px.toFixed(1) + 'px');
+    var eff = effectiveScale(f, s);
+    document.documentElement.style.setProperty('--font-scale', String(eff));
+    document.documentElement.style.setProperty('--chat-font', (15 * eff).toFixed(1) + 'px');
   }
   function fontSizeLabel() {
     if (fontFollow()) return t('跟随系统');
@@ -751,8 +765,7 @@
    * ================================================================ */
   function bindWelcome() {
     $('#btnGithub').addEventListener('click', function () {
-      if (!ensureAgreed()) return;
-      startGithubLogin();
+      toast(t('GitHub 登录暂未开发，敬请期待'));
     });
     $('#btnEmail').addEventListener('click', function () {
       if (!ensureAgreed()) return;
@@ -1879,18 +1892,70 @@
   function iconRegen() { return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 12a7.4 7.4 0 1 1-2.2-5.3"/><path d="M19.4 4.4v4.2h-4.2"/></svg>'; }
   function iconLike() { return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.4 10.8v9.6M4.6 10.8h2.8v9.6H4.6zM7.4 10.8l3.5-6.3c.5-.9 1.9-.8 2.4.2.3.6.4 1.3.2 2l-.7 3.3h5.1a1.8 1.8 0 0 1 1.8 2.2l-1 5.5a2.2 2.2 0 0 1-2.2 1.8H7.4"/></svg>'; }
   function iconDislike() { return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.6 13.2V3.6M19.4 13.2h-2.8V3.6h2.8zM16.6 13.2l-3.5 6.3c-.5.9-1.9.8-2.4-.2-.3-.6-.4-1.3-.2-2l.7-3.3H6.1a1.8 1.8 0 0 1-1.8-2.2l1-5.5a2.2 2.2 0 0 1 2.2-1.8h9.1"/></svg>'; }
+  function iconShare() { return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg>'; }
+
+  function conversationShareText(conv) {
+    if (!conv || !conv.msgs || !conv.msgs.length) return '';
+    var lines = ['AbyssSeek'];
+    if (conv.title && conv.title !== t('新对话')) lines.push(conv.title);
+    lines.push('');
+    for (var i = 0; i < conv.msgs.length; i++) {
+      var m = conv.msgs[i];
+      var txt = String(m.text || '').trim();
+      if (!txt) continue;
+      lines.push(m.role === 'user' ? ('› ' + txt) : ('AbyssSeek: ' + txt));
+      lines.push('');
+    }
+    return lines.join('\n').trim();
+  }
+  function openShareDialog(text) {
+    var raw = String(text || '').trim();
+    if (!raw) return;
+    var payload = raw + '\n\n— AbyssSeek';
+    openModal(
+      '<div class="modal-card rel share-card">' +
+        '<button type="button" class="modal-close-x" data-close-modal aria-label="' + esc(t('关闭')) + '">×</button>' +
+        '<div class="modal-title">' + esc(t('分享')) + '</div>' +
+        '<div class="modal-body"><div class="share-preview">' + esc(payload) + '</div></div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="plain" data-close-modal>' + esc(t('关闭')) + '</button>' +
+          '<button type="button" data-act="share-copy">' + esc(t('复制')) + '</button>' +
+        '</div>' +
+      '</div>',
+      { dismissible: true }
+    );
+    $('[data-act="share-copy"]').addEventListener('click', function () { copyText(payload, t('已复制')); });
+  }
+  function shareText(text) {
+    var raw = String(text || '').trim();
+    if (!raw) return;
+    var payload = raw + '\n\n— AbyssSeek';
+    if (navigator.share) {
+      try {
+        navigator.share({ title: 'AbyssSeek', text: payload }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          openShareDialog(raw);
+        });
+        return;
+      } catch (e) {}
+    }
+    openShareDialog(raw);
+  }
 
   function renderChatArea() {
     var conv = currentConv();
     var hero = $('#welcomeHero');
     var box = $('#messages');
     $('#chatTitle').textContent = conv ? convTitle(conv) : t('新对话');
+    var shareChatBtn = $('#shareChatBtn');
     if (!conv || !conv.msgs.length) {
       hero.classList.remove('hidden');
       box.innerHTML = '';
+      if (shareChatBtn) shareChatBtn.classList.add('hidden');
       return;
     }
     hero.classList.add('hidden');
+    if (shareChatBtn) shareChatBtn.classList.remove('hidden');
     var lastIdx = conv.msgs.length - 1;
     var html = '';
     for (var i = 0; i < conv.msgs.length; i++) {
@@ -1910,10 +1975,11 @@
           bodyHtml += '<div class="md">' + (m.error ? '<div class="msg-error">' + esc(m.text) + '</div>' : mdToHtml(m.text)) + '</div>';
         }
         var actions = '<div class="msg-actions">' +
-          (m.text ? '<button type="button" class="act-btn" data-copy-msg="' + i + '">' + iconCopy() + '<span>' + esc(t('复制')) + '</span></button>' : '') +
-          (i === lastIdx ? '<button type="button" class="act-btn" data-regen-msg="' + i + '">' + iconRegen() + '<span>' + esc(t('重新生成')) + '</span></button>' : '') +
-          (i === lastIdx ? '<button type="button" class="act-btn" data-like-msg="' + i + '">' + iconLike() + '</button>' +
-            '<button type="button" class="act-btn" data-dislike-msg="' + i + '">' + iconDislike() + '</button>' : '') +
+          (m.text ? '<button type="button" class="act-btn" data-copy-msg="' + i + '" aria-label="' + esc(t('复制')) + '" title="' + esc(t('复制')) + '">' + iconCopy() + '<span>' + esc(t('复制')) + '</span></button>' : '') +
+          (i === lastIdx ? '<button type="button" class="act-btn" data-regen-msg="' + i + '" aria-label="' + esc(t('重新生成')) + '" title="' + esc(t('重新生成')) + '">' + iconRegen() + '<span>' + esc(t('重新生成')) + '</span></button>' : '') +
+          (i === lastIdx ? '<button type="button" class="act-btn icon-only" data-like-msg="' + i + '" aria-label="like" title="like">' + iconLike() + '</button>' +
+            '<button type="button" class="act-btn icon-only" data-dislike-msg="' + i + '" aria-label="dislike" title="dislike">' + iconDislike() + '</button>' : '') +
+          (m.text ? '<button type="button" class="act-btn" data-share-msg="' + i + '" aria-label="' + esc(t('分享')) + '" title="' + esc(t('分享')) + '">' + iconShare() + '<span>' + esc(t('分享')) + '</span></button>' : '') +
           '</div>';
         html += '<div class="msg assistant"><img class="assistant-avatar" src="assets/logo.png" alt=""><div class="msg-body">' + bodyHtml + actions + '</div></div>';
       }
@@ -2103,7 +2169,7 @@
     saveSessionLocal();
     updateSidebarUser();
   }
-  function openAvatarDialog() {
+  function openAvatarDialog(fromSettings) {
     if (!state.account) return;
     closeModal();
     var initial = initialOf(state.account);
@@ -2129,7 +2195,7 @@
           '<button type="button" data-act="save-avatar">' + esc(t('保存')) + '</button>' +
         '</div>' +
       '</div>',
-      { dismissible: true }
+      { dismissible: true, returnToSettings: !!fromSettings }
     );
     var input = $('#avatarQqInput');
     var err = $('#avatarError');
@@ -2218,7 +2284,6 @@
           '<div class="settings-section">' + esc(t('关于')) + '</div>' +
           '<div class="settings-group">' +
             '<button type="button" class="srow" data-set="about">' + ICON.info + '<span class="slabel">' + esc(t('关于')) + ' AbyssSeek</span><span class="sval">' + APP_VERSION + ' ' + esc(t('网页版')) + '</span>' + ICON.chev + '</button>' +
-            '<button type="button" class="srow" data-set="update">' + ICON.update + '<span class="slabel">' + esc(t('检查更新')) + '</span><span class="sval">' + APP_VERSION + '</span>' + ICON.chev + '</button>' +
             '<a class="srow" href="terms.html" target="_blank" rel="noopener">' + ICON.file + '<span class="slabel">' + esc(t('服务协议')) + '</span>' + ICON.chev + '</a>' +
             '<a class="srow" href="privacy.html" target="_blank" rel="noopener">' + ICON.file + '<span class="slabel">' + esc(t('隐私政策')) + '</span>' + ICON.chev + '</a>' +
             '<a class="srow" href="help.html" target="_blank" rel="noopener">' + ICON.help + '<span class="slabel">' + esc(t('帮助与反馈')) + '</span>' + ICON.chev + '</a>' +
@@ -2235,15 +2300,14 @@
     $$('[data-set]', root).forEach(function (b) {
       b.addEventListener('click', function () {
         var which = b.dataset.set;
-        if (which === 'account') { closeModal(); openAccountDialog(); }
-        else if (which === 'avatar') { closeModal(); openAvatarDialog(); }
-        else if (which === 'data') { closeModal(); openDataDialog(); }
+        if (which === 'account') { closeModal(); openAccountDialog(true); }
+        else if (which === 'avatar') { closeModal(); openAvatarDialog(true); }
+        else if (which === 'data') { closeModal(); openDataDialog(true); }
         else if (which === 'sync') syncNow();
-        else if (which === 'language') openLanguageDialog();
-        else if (which === 'theme') openThemeDialog();
-        else if (which === 'font') openFontDialog();
-        else if (which === 'about') { closeModal(); openAboutDialog(); }
-        else if (which === 'update') { toast(t('当前已是最新版本')); }
+        else if (which === 'language') openLanguageDialog(true);
+        else if (which === 'theme') openThemeDialog(true);
+        else if (which === 'font') openFontDialog(true);
+        else if (which === 'about') { closeModal(); openAboutDialog(true); }
         else if (which === 'logout') { closeModal(); logoutFlow(); }
       });
     });
@@ -2258,7 +2322,7 @@
       toast(t('已同步云端对话'));
     } catch (e) { updateSyncState('error'); toast(t('同步失败：') + ((e && e.message) || t('网络错误'))); }
   }
-  function openLanguageDialog() {
+  function openLanguageDialog(fromSettings) {
     var cur = langPref();
     closeModal();
     function showLanguageChoice() {
@@ -2270,6 +2334,7 @@
         title: t('语言'), icon: 'globe',
         options: opts,
         current: cur,
+        returnToSettings: !!fromSettings,
         onConfirm: function (val) {
           localStorage.setItem(LS.lang, val || 'system');
           applyI18n();
@@ -2287,13 +2352,14 @@
       showLanguageChoice();
     }
   }
-  function openThemeDialog() {
+  function openThemeDialog(fromSettings) {
     var cur = localStorage.getItem(LS.theme) || 'system';
     closeModal();
     choiceDialog({
       title: t('外观'), icon: 'contrast',
       options: [{ label: t('系统'), value: 'system' }, { label: t('浅色'), value: 'light' }, { label: t('深色'), value: 'dark' }],
       current: cur,
+      returnToSettings: !!fromSettings,
       onConfirm: function (val) {
         localStorage.setItem(LS.theme, val);
         applyTheme(val);
@@ -2302,31 +2368,38 @@
       }
     });
   }
-  function openFontDialog() {
+  function openFontDialog(fromSettings) {
     closeModal();
     var origFollow = fontFollow();
     var origScale = fontScale();
     var dFollow = origFollow;
     var dScale = origScale;
+    if (!dFollow && Math.abs(dScale - 1) < 0.001) { /* standard */ }
     openModal(
-      '<div class="modal-card font-card rel">' +
+      '<div class="modal-card rel font-sheet">' +
+        '<button type="button" class="modal-close-x" data-close-modal aria-label="' + esc(t('关闭')) + '">×</button>' +
         '<div class="modal-title">' + esc(t('字体大小')) + '</div>' +
-        '<div class="modal-body">' +
-          '<div class="font-preview" id="fontPreviewBox"><div class="font-preview-title">' + esc(t('预览文字大小')) + '</div>' +
-            '<div class="font-preview-text">' + esc(t('等待开发者把模型开发出来后，接上之后进行使用，请敬请期待')) + '</div>' +
-            '<div class="font-preview-sub">' + esc(t('你可以拖动滑块来调整字体大小。')) + '</div></div>' +
-          '<label class="font-follow-row"><input type="checkbox" id="fontFollowChk"' + (dFollow ? ' checked' : '') + '><span>' + esc(t('跟随系统')) + '</span></label>' +
-          '<div id="fontSliderWrap" class="font-slider-wrap' + (dFollow ? ' disabled' : '') + '">' +
-            '<div class="font-slider-head"><span class="font-size-name" id="fontSizeName">' + esc(t('标准')) + '</span><span id="fontSizePct">' + Math.round(effectiveScale(dFollow, dScale) * 100) + '%</span></div>' +
-            '<input type="range" id="fontSlider" min="0.8" max="1.4" step="0.05" value="' + dScale + '"' + (dFollow ? ' disabled' : '') + '>' +
-            '<div class="font-ticks"><span>80%</span><span>100%</span><span>120%</span><span>140%</span></div>' +
+        '<div class="modal-body font-page">' +
+          '<div class="font-preview-chip">' + esc(t('预览文字大小')) + '</div>' +
+          '<div class="font-preview" id="fontPreviewBox">' +
+            '<div class="font-preview-line" id="fontPreviewLine1">' + esc(t('你可以拖动滑块来调整字体大小。')) + '</div>' +
+            '<div class="font-preview-line" id="fontPreviewLine2">' + esc(t('等待开发者把模型开发出来后，接上之后进行使用，请敬请期待')) + '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="modal-actions">' +
-          '<button type="button" class="plain" data-act="cancel">' + esc(t('取消')) + '</button>' +
-          '<button type="button" data-act="save">' + esc(t('确认')) + '</button>' +
+        '<div class="font-panel">' +
+          '<label class="font-switch-row"><span>' + esc(t('跟随系统')) + '</span>' +
+            '<input type="checkbox" id="fontFollowChk" class="font-switch" ' + (dFollow ? 'checked' : '') + '>' +
+            '<span class="switch-ui" aria-hidden="true"></span></label>' +
+          '<div class="font-ticks-label"><span class="a-small">A</span><span class="std">' + esc(t('标准')) + '</span><span class="a-big">A</span></div>' +
+          '<div id="fontSliderWrap" class="font-slider-wrap' + (dFollow ? ' disabled' : '') + '">' +
+            '<input type="range" id="fontSlider" min="0.8" max="1.4" step="0.1" value="' + dScale + '"' + (dFollow ? ' disabled' : '') + '>' +
+            '<div class="font-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+          '</div>' +
+          '<div class="font-scale-readout"><span id="fontSizeName"></span><span id="fontSizePct"></span></div>' +
         '</div>' +
-      '</div>'
+        '<div class="modal-actions"><button type="button" style="border-left:none" data-act="font-done">' + esc(t('确认')) + '</button></div>' +
+      '</div>',
+      { dismissible: true, returnToSettings: !!fromSettings }
     );
     var chk = $('#fontFollowChk');
     var slider = $('#fontSlider');
@@ -2334,40 +2407,47 @@
     var nameEl = $('#fontSizeName');
     var pctEl = $('#fontSizePct');
     var previewBox = $('#fontPreviewBox');
+    var stdEl = $('.font-ticks-label .std');
     function refreshFontUi() {
+      var eff = effectiveScale(dFollow, dScale);
       if (chk) chk.checked = dFollow;
-      if (slider) slider.disabled = dFollow;
+      if (slider) { slider.disabled = dFollow; slider.value = String(dScale); }
       if (wrap) wrap.classList.toggle('disabled', dFollow);
-      if (nameEl) nameEl.textContent = dFollow ? t('跟随系统') : (Math.abs(dScale - 1) < 0.001 ? t('标准') : t('字体大小'));
-      if (pctEl) pctEl.textContent = Math.round(effectiveScale(dFollow, dScale) * 100) + '%';
-      applyFont(dFollow, dScale);
-      if (previewBox) previewBox.style.fontSize = (15 * effectiveScale(dFollow, dScale)).toFixed(1) + 'px';
+      if (previewBox) previewBox.style.fontSize = (15 * eff).toFixed(1) + 'px';
+      if (pctEl) pctEl.textContent = Math.round(eff * 100) + '%';
+      if (nameEl) nameEl.textContent = dFollow ? t('跟随系统') : (Math.abs(dScale - 1) < 0.001 ? t('标准') : '');
+      if (stdEl) stdEl.classList.toggle('on', !dFollow && Math.abs(dScale - 1) < 0.001);
+      var ticks = $$('.font-ticks i', wrap || document);
+      var idx = Math.round((dScale - 0.8) / 0.1);
+      ticks.forEach(function (el, i) { el.classList.toggle('on', i === idx); });
     }
-    chk.addEventListener('change', function () {
-      dFollow = chk.checked;
-      refreshFontUi();
-    });
-    slider.addEventListener('input', function () {
-      dFollow = false;
-      dScale = Math.min(1.4, Math.max(0.8, Number(slider.value) || 1));
-      refreshFontUi();
-    });
-    refreshFontUi();
-    $('[data-act="cancel"]').addEventListener('click', function () {
-      applyFont(origFollow, origScale);
-      closeModal();
-      openSettings();
-    });
-    $('[data-act="save"]').addEventListener('click', function () {
+    function commitFont() {
       setFontPrefs(dFollow, dScale);
       applyFont(dFollow, dScale);
       if (!state.sending) renderChatArea();
-      closeModal();
-      toast(t('设置已保存'));
-      openSettings();
+      refreshFontUi();
+    }
+    chk.addEventListener('change', function () {
+      dFollow = !!chk.checked;
+      commitFont();
+    });
+    slider.addEventListener('input', function () {
+      dFollow = false;
+      dScale = Math.min(1.4, Math.max(0.8, Math.round((Number(slider.value) || 1) * 10) / 10));
+      refreshFontUi();
+    });
+    slider.addEventListener('change', function () {
+      dFollow = false;
+      dScale = Math.min(1.4, Math.max(0.8, Math.round((Number(slider.value) || 1) * 10) / 10));
+      commitFont();
+    });
+    refreshFontUi();
+    $('[data-act="font-done"]').addEventListener('click', function () {
+      commitFont();
+      dismissModal();
     });
   }
-  function openDataDialog() {
+  function openDataDialog(fromSettings) {
     if (!state.account) return;
     var convCount = state.chatData.convs.length;
     var msgCount = 0;
@@ -2385,11 +2465,14 @@
           '<button type="button" class="plain danger" data-act="clear-all">' + esc(t('删除所有历史对话')) + '</button>' +
           '<button type="button" data-close-modal>' + esc(t('关闭')) + '</button>' +
         '</div>' +
-      '</div>'
+      '</div>',
+      { dismissible: true, returnToSettings: !!fromSettings }
     );
     $('[data-act="clear-all"]').addEventListener('click', function () {
+      var keep = !!state.modalReturn;
       closeModal();
       confirmDialog({
+        returnToSettings: keep,
         title: t('删除所有历史对话'),
         bodyHtml: '<p style="text-align:center">' + esc(t('删除后，所有对话都将被清空且无法找回')) + '</p>',
         cancelText: t('取消'),
@@ -2405,11 +2488,12 @@
           renderChatArea();
           scheduleSync(100);
           toast(t('删除成功'));
+          if (keep) openSettings();
         }
       });
     });
   }
-  function openAccountDialog() {
+  function openAccountDialog(fromSettings) {
     if (!state.account) return;
     var s = state.account;
     var st = s.status || 'active';
@@ -2433,12 +2517,13 @@
           '<p style="font-size:12px;color:var(--faint);margin-top:14px">' + esc(t('可使用手机 App 账号登录，也可以用手机 App「设置 → 扫一扫」扫码登录')) + '</p>' +
         '</div>' +
         '<div class="modal-actions"><button type="button" data-close-modal>' + esc(t('关闭')) + '</button><button type="button" class="danger" data-act="logout">' + esc(t('退出登录')) + '</button></div>' +
-      '</div>'
+      '</div>',
+      { dismissible: true, returnToSettings: !!fromSettings }
     );
     $('[data-act="logout"]').addEventListener('click', function () { closeModal(); logoutFlow(); });
-    $('[data-act="edit-nick"]').addEventListener('click', function () { closeModal(); openNicknameDialog(); });
+    $('[data-act="edit-nick"]').addEventListener('click', function () { closeModal(); openNicknameDialog(true); });
   }
-  function openNicknameDialog() {
+  function openNicknameDialog(fromSettings) {
     if (!state.account) return;
     var cur = state.account.nickname || nicknameFromEmail(state.account.email);
     openModal(
@@ -2454,7 +2539,7 @@
           '<button type="button" data-act="save-nick">' + esc(t('保存')) + '</button>' +
         '</div>' +
       '</div>',
-      { dismissible: true }
+      { dismissible: true, returnToSettings: !!fromSettings }
     );
     var btn = $('[data-act="save-nick"]');
     btn.addEventListener('click', async function () {
@@ -2472,7 +2557,7 @@
         updateSidebarUser();
         closeModal();
         toast(t('设置已保存'));
-        openAccountDialog();
+        openAccountDialog(true);
       } catch (e) {
         err.textContent = t('云端服务连接失败：') + ((e && e.message) || t('网络错误'));
         btn.disabled = false;
@@ -2480,7 +2565,7 @@
     });
     setTimeout(function () { var i = $('#nickInput'); if (i) { i.focus(); i.select(); } }, 80);
   }
-  function openAboutDialog() {
+  function openAboutDialog(fromSettings) {
     openModal(
       '<div class="modal-card rel">' +
         '<div class="modal-body">' +
@@ -2493,7 +2578,8 @@
           '</div>' +
         '</div>' +
         '<div class="modal-actions"><button type="button" style="border-left:none" data-close-modal>' + esc(t('确定')) + '</button></div>' +
-      '</div>'
+      '</div>',
+      { dismissible: true, returnToSettings: !!fromSettings }
     );
   }
 
@@ -2507,6 +2593,12 @@
     $('#drawerScrim').addEventListener('click', closeDrawer);
     $('#settingsBtn').addEventListener('click', function (e) { e.stopPropagation(); openSettings(); });
     $('#userChip').addEventListener('click', openSettings);
+    var shareChatBtn = $('#shareChatBtn');
+    if (shareChatBtn) shareChatBtn.addEventListener('click', function () {
+      var conv = currentConv();
+      if (!conv || !conv.msgs.length) return;
+      shareText(conversationShareText(conv));
+    });
     var syncEl = $('#syncState');
     if (syncEl) syncEl.addEventListener('click', function () { if (state.account) syncNow(); });
     $('#userChip').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSettings(); } });
@@ -2579,6 +2671,13 @@
       }
       var regen = e.target.closest('[data-regen-msg]');
       if (regen) { regenerateMessage(Number(regen.dataset.regenMsg)); return; }
+      var shareMsg = e.target.closest('[data-share-msg]');
+      if (shareMsg) {
+        var sconv = currentConv();
+        var sidx = Number(shareMsg.dataset.shareMsg);
+        if (sconv && sconv.msgs[sidx]) shareText(sconv.msgs[sidx].text || '');
+        return;
+      }
       var like = e.target.closest('[data-like-msg], [data-dislike-msg]');
       if (like) {
         var all = $$('.act-btn.liked', $('#messages'));
