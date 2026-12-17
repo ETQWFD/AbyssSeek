@@ -1,4 +1,4 @@
-/* AbyssSeek 网页版 — 登录、扫码授权、聊天与云端同步 */
+/* AbyssSeek 网页版 — 登录、扫码授权、26 语言、字体、头像与云端同步 */
 (function () {
   'use strict';
 
@@ -8,7 +8,10 @@
     session: 'abyss_web_session_v1',
     seen: 'abyss_web_agreement_seen_v1',
     theme: 'abyss_web_theme_v1',
-    font: 'abyss_web_font_v1'
+    lang: 'abyss_web_lang_v1',
+    fontFollow: 'abyss_web_font_follow_v1',
+    fontScale: 'abyss_web_font_scale_v1',
+    oldFont: 'abyss_web_font_v1'
   };
   var CLOUD_LS = 'abyss_web_cloud_v1';
   var CLOUD_PASS = 'AbyssSeek-WebVault-v1|YuanSuo|2026';
@@ -33,7 +36,7 @@
     }
   } catch (ignoredCloud) {}
   var QR_TTL = 120000;
-  var APP_VERSION = '1.1.0';
+  var APP_VERSION = '1.2.0';
 
   var state = {
     view: 'welcome',
@@ -41,18 +44,81 @@
     chatData: { email: '', updatedAt: 0, convs: [], deleted: [] },
     currentId: null,
     sending: false,
-    streamAbort: null,
-    streamMsg: null,
-    streamStart: 0,
-    streamRenderTimer: 0,
     pendingImage: '',
     qr: null,
     syncing: false,
     syncAgain: false,
     syncTimer: 0,
-    api: { base: '', key: '', model: 'abyssseek-chat' },
-    modalDismissible: false
+    modalDismissible: false,
+    avatarDataUrl: '',
+    loginBusy: false
   };
+
+  /* ================================================================
+   *  国际化（26 种语言，由 tools/gen_web_i18n.py 生成）
+   * ================================================================ */
+  var I18N = window.__AS_I18N__ || { codes: ['zh-CN'], names: ['中文(简体中文)'], dict: { 'zh-CN': {} } };
+  var currentLang = 'zh-CN';
+  function langPref() {
+    try { return localStorage.getItem(LS.lang) || 'system'; } catch (e) { return 'system'; }
+  }
+  function resolveLang() {
+    var pref = langPref();
+    if (pref && pref !== 'system' && I18N.dict && I18N.dict[pref]) return pref;
+    var nav = String(navigator.language || 'zh-CN');
+    if (I18N.dict && I18N.dict[nav]) return nav;
+    var lower = nav.toLowerCase();
+    var i;
+    for (i = 0; i < I18N.codes.length; i++) {
+      if (I18N.codes[i].toLowerCase() === lower) return I18N.codes[i];
+    }
+    var base = lower.split('-')[0];
+    if (base === 'zh') return /hant|tw|hk|mo/.test(lower) ? 'zh-Hant' : 'zh-CN';
+    if (base === 'pt') return 'pt-BR';
+    if (base === 'en') return 'en-US';
+    for (i = 0; i < I18N.codes.length; i++) {
+      if (I18N.codes[i].toLowerCase().split('-')[0] === base) return I18N.codes[i];
+    }
+    return 'zh-CN';
+  }
+  function t(key) {
+    var d = I18N.dict && I18N.dict[currentLang];
+    if (d && Object.prototype.hasOwnProperty.call(d, key) && d[key]) return d[key];
+    var zh = I18N.dict && I18N.dict['zh-CN'];
+    if (zh && zh[key]) return zh[key];
+    return key;
+  }
+  function langName(code) {
+    var idx = I18N.codes.indexOf(code);
+    return idx >= 0 ? I18N.names[idx] : code;
+  }
+  function formatDate(ts) {
+    try { return new Date(ts).toLocaleString(currentLang || 'zh-CN', { hour12: false }); }
+    catch (e) { return new Date(ts).toLocaleString('zh-CN', { hour12: false }); }
+  }
+  function applyI18n() {
+    currentLang = resolveLang();
+    var rtl = currentLang === 'ar' || currentLang === 'fa' || currentLang === 'he';
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = rtl ? 'rtl' : 'ltr';
+    document.title = 'AbyssSeek ' + t('网页版');
+    $$('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    $$('[data-i18n-ph]').forEach(function (el) { el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph'))); });
+    $$('[data-i18n-aria]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
+    var sb = $('#settingsBtn'); if (sb) sb.setAttribute('title', t('设置'));
+    var ab = $('#attachBtn'); if (ab) ab.setAttribute('title', t('选择图片'));
+    var pi = $('#imgPreview img'); if (pi) pi.setAttribute('alt', t('图片'));
+    var qrTop = $('#qrRefreshTop'); if (qrTop) qrTop.setAttribute('title', t('重新扫码'));
+    if (state.view === 'app' && state.account) {
+      updateSidebarUser();
+      updateNoticeBanner();
+      renderConvList();
+      renderChatArea();
+      updateComposerState();
+    } else if (state.view === 'qr' && state.qr && state.qr.doc) {
+      applyQrDoc(state.qr, state.qr.doc);
+    }
+  }
 
   /* ================================================================
    *  基础工具
@@ -64,17 +130,17 @@
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function toast(msg, ms) {
-    var t = $('#toast');
-    if (!t) return;
-    t.textContent = msg;
-    t.classList.add('show');
+    var el = $('#toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
     clearTimeout(toast._t);
-    toast._t = setTimeout(function () { t.classList.remove('show'); }, ms || 2200);
+    toast._t = setTimeout(function () { el.classList.remove('show'); }, ms || 2200);
   }
   var loadingCount = 0;
   function showLoading(text) {
     loadingCount++;
-    $('#loadingText').textContent = text || '加载中…';
+    $('#loadingText').textContent = text || t('正在加载...');
     $('#loadingOverlay').classList.remove('hidden');
   }
   function hideLoading(force) {
@@ -126,7 +192,7 @@
         if (tries >= 4) { resolve(); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'cloud-web.js?v=1102&retry=' + tries + '-' + Date.now();
+        s.src = 'cloud-web.js?v=1200&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () {
           if (window.__AS_CLOUD_SEALED__) resolve();
@@ -188,7 +254,7 @@
         }
       });
     } catch (e) {
-      throw new CloudError('网络请求失败：' + (e && e.message ? e.message : '无法连接'), 0, 0);
+      throw new CloudError(t('网络请求失败：') + (e && e.message ? e.message : '无法连接'), 0, 0);
     }
     if (res.status === 404) return null;
     var body = await res.text();
@@ -198,17 +264,18 @@
       throw new CloudError(msg, res.status, res.status);
     }
     var o = JSON.parse(body);
+    var contentB64 = o.content || '';
     var text = '';
-    if (o.content) text = utf8B64Decode(o.content);
-    return { text: text, sha: o.sha || '', obj: null };
+    if (contentB64) text = utf8B64Decode(contentB64);
+    return { text: text, sha: o.sha || '', contentB64: contentB64, obj: null };
   }
-  async function cloudPut(path, text, message, sha) {
+  async function cloudPutB64(path, b64content, message, sha) {
     if (!cloudReady()) throw new CloudError('云端服务未配置，请检查 cloud-web.js', 0, 0);
     var url = 'https://api.github.com/repos/' + encodeURIComponent(CFG.owner) + '/' +
       encodeURIComponent(CFG.repo) + '/contents/' + encodePath(path);
     var body = {
       message: message || 'update ' + path,
-      content: utf8B64Encode(text),
+      content: b64content,
       branch: CFG.branch || 'main'
     };
     if (sha) body.sha = sha;
@@ -225,7 +292,7 @@
         body: JSON.stringify(body)
       });
     } catch (e) {
-      throw new CloudError('网络请求失败：' + (e && e.message ? e.message : '无法连接'), 0, 0);
+      throw new CloudError(t('网络请求失败：') + (e && e.message ? e.message : '无法连接'), 0, 0);
     }
     var resp = await res.text();
     if (!res.ok) {
@@ -235,6 +302,9 @@
     }
     var out = JSON.parse(resp);
     return { sha: (out.content && out.content.sha) || '' };
+  }
+  async function cloudPut(path, text, message, sha) {
+    return cloudPutB64(path, utf8B64Encode(text), message, sha);
   }
   async function cloudDelete(path, message, sha) {
     if (!cloudReady() || !sha) return false;
@@ -253,6 +323,47 @@
       });
       return res.ok;
     } catch (e) { return false; }
+  }
+
+  /** Read-modify-write a JSON file in the cloud with conflict retries. */
+  async function cloudUpdateJson(path, mutate, message) {
+    for (var i = 0; i < 4; i++) {
+      var d = await cloudGet(path);
+      var obj = null;
+      if (d && d.text && d.text.trim()) {
+        try { obj = JSON.parse(d.text); } catch (e) { obj = null; }
+      }
+      var next = mutate(obj);
+      if (next === undefined) return null;
+      try {
+        return await cloudPut(path, JSON.stringify(next, null, 2) + '\n', message || ('update ' + path), d ? d.sha : null);
+      } catch (e) {
+        if (e && (e.status === 409 || e.status === 422)) { await sleep(280 * (i + 1)); continue; }
+        throw e;
+      }
+    }
+    throw new CloudError('HTTP 409', 409, 409);
+  }
+
+  /** Updates both users/<email>/profile.json and accounts.json with shared fields. */
+  async function updateAccountAndProfile(email, profileFields, accountFields, message) {
+    await cloudUpdateJson('users/' + email + '/profile.json', function (p) {
+      if (!p || typeof p !== 'object') p = {};
+      if (!p.email) p.email = email;
+      if (!p.createdAt) p.createdAt = Date.now();
+      Object.keys(profileFields || {}).forEach(function (k) { p[k] = profileFields[k]; });
+      p.updatedAt = Date.now();
+      return p;
+    }, (message || 'update profile') + ' profile');
+    await cloudUpdateJson('accounts.json', function (arr) {
+      if (!Array.isArray(arr)) arr = [];
+      var a = findAccount(arr, normalizeEmail(email));
+      if (a) {
+        Object.keys(accountFields || {}).forEach(function (k) { a[k] = accountFields[k]; });
+        a.updatedAt = Date.now();
+      }
+      return arr;
+    }, (message || 'update profile') + ' account');
   }
 
   /* ================================================================
@@ -301,10 +412,10 @@
     return null;
   }
   function accountBlocked(acc) {
-    if (!acc) return '该邮箱尚未注册，请先在手机 App 中注册';
+    if (!acc) return t('账号不存在');
     var st = acc.status || 'active';
-    if (st === 'cancelled') return '该账号已注销，无法登录';
-    if (st === 'pending_delete' && acc.cancelAt > 0 && Date.now() >= acc.cancelAt) return '该账号已注销，无法登录';
+    if (st === 'cancelled') return t('该账号已注销，无法登录');
+    if (st === 'pending_delete' && acc.cancelAt > 0 && Date.now() >= acc.cancelAt) return t('该账号已注销，无法登录');
     return '';
   }
   function sessionFromAccount(acc, method) {
@@ -312,11 +423,16 @@
       email: acc.email,
       nickname: acc.nickname || nicknameFromEmail(acc.email),
       qq: acc.qq || '',
+      avatarUrl: acc.avatarUrl || '',
       status: acc.status || 'active',
       cancelAt: acc.cancelAt || 0,
       method: method || 'email',
       loginAt: Date.now()
     };
+  }
+  function saveSessionLocal() {
+    if (!state.account) return;
+    try { localStorage.setItem(LS.session, JSON.stringify(state.account)); } catch (e) {}
   }
 
   /* ================================================================
@@ -341,8 +457,30 @@
       void line.offsetWidth;
       line.classList.add('shake');
     }
-    toast('请先阅读并同意《用户协议》与《隐私政策》');
+    toast(t('需要同意协议后才能登录'));
     return false;
+  }
+
+  /* ================================================================
+   *  头像显示
+   * ================================================================ */
+  function qlogoUrl(qq) {
+    return qq ? ('https://q1.qlogo.cn/g?b=qq&nk=' + encodeURIComponent(String(qq)) + '&s=640') : '';
+  }
+  function avatarUrlFor(acc) {
+    if (!acc) return '';
+    if (acc.qq) return qlogoUrl(acc.qq);
+    if (acc.avatarUrl) return acc.avatarUrl;
+    return state.avatarDataUrl || '';
+  }
+  function initialOf(acc) {
+    var nick = (acc && (acc.nickname || nicknameFromEmail(acc.email))) || 'A';
+    return (nick.trim().charAt(0) || 'A').toUpperCase();
+  }
+  function avatarInner(acc, initial) {
+    var url = avatarUrlFor(acc);
+    var img = url ? '<img src="' + esc(url) + '" alt="" onerror="this.style.display=\'none\'">' : '';
+    return '<span class="avatar-fallback">' + esc(initial || 'A') + '</span>' + img;
   }
 
   /* ================================================================
@@ -372,7 +510,7 @@
   }
 
   /* ================================================================
-   *  云端连接（私有 GitHub 数据仓访问令牌，只保存在本机浏览器）
+   *  云端连接（正常由加密配置自动完成；仅在解密失败时作为兜底）
    * ================================================================ */
   var cloudSetupOpen = false;
   function showCloudSetup() {
@@ -382,7 +520,7 @@
       '<div class="modal-card rel">' +
         '<div class="modal-title">连接 AbyssSeek 云端</div>' +
         '<div class="modal-body">' +
-          '<p>网页版与手机 App 共用私有数据仓库中的账号与对话。公开网页不会保存仓库密钥，请粘贴一次<strong>仅授权数据仓库</strong>的 GitHub 细粒度访问令牌（Fine-grained PAT），它只保存在当前浏览器中。</p>' +
+          '<p>网页版与手机 App 共用私有数据仓库中的账号与对话。请粘贴一次<strong>仅授权数据仓库</strong>的 GitHub 细粒度访问令牌（Fine-grained PAT），它只保存在当前浏览器中。</p>' +
           '<div class="config-field"><span class="field-label">GitHub 访问令牌</span>' +
             '<input id="cloudTokenInput" class="field" type="password" autocomplete="off" placeholder="github_pat_…"></div>' +
           '<div id="cloudSetupError" class="form-error" role="alert"></div>' +
@@ -435,8 +573,8 @@
         '<div class="modal-title">' + esc(opts.title) + '</div>' +
         '<div class="modal-body">' + (opts.bodyHtml || '') + '</div>' +
         '<div class="modal-actions">' +
-          '<button type="button" class="plain" data-act="cancel">' + esc(opts.cancelText || '取消') + '</button>' +
-          '<button type="button" class="' + (opts.danger ? 'danger' : '') + '" data-act="ok">' + esc(opts.okText || '确定') + '</button>' +
+          '<button type="button" class="plain" data-act="cancel">' + esc(opts.cancelText || t('取消')) + '</button>' +
+          '<button type="button" class="' + (opts.danger ? 'danger' : '') + '" data-act="ok">' + esc(opts.okText || t('确定')) + '</button>' +
         '</div>' +
       '</div>'
     );
@@ -451,7 +589,7 @@
       '<div class="modal-card rel">' +
         '<div class="modal-title">' + esc(title) + '</div>' +
         '<div class="modal-body">' + bodyHtml + '</div>' +
-        '<div class="modal-actions"><button type="button" style="border-left:none" data-close-modal>' + esc(okText || '知道了') + '</button></div>' +
+        '<div class="modal-actions"><button type="button" style="border-left:none" data-close-modal>' + esc(okText || t('确定')) + '</button></div>' +
       '</div>'
     );
   }
@@ -462,14 +600,15 @@
     text: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5.2 6.4h13.6M12 6.4v11.2M9.2 17.6h5.6"/></svg>',
     person: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.8 20c.6-3.8 3.6-5.6 7.2-5.6s6.6 1.8 7.2 5.6"/></svg>',
     storage: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><ellipse cx="12" cy="6.6" rx="8" ry="2.6"/><path d="M4 6.6v10.8c0 1.4 3.6 2.6 8 2.6s8-1.2 8-2.6V6.6M4 12c0 1.4 3.6 2.6 8 2.6s8-1.2 8-2.6"/></svg>',
-    key: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7.6" cy="15.4" r="3.4"/><path d="M10.2 13.2l8.4-8.4M15.2 8.2l2.6 2.6M17.6 5.8l2.2 2.2"/></svg>',
     info: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.7"/><path d="M12 10.8v5.6M12 7.6h.01"/></svg>',
     file: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.4 3.6h7.2l4.4 4.4v12.4H6.4z"/><path d="M13.6 3.6v4.4H18M8.6 13h6.8M8.6 16.6h4.8"/></svg>',
     help: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.7"/><path d="M9.7 9.5c.2-1.3 1.2-2.1 2.4-2.1 1.4 0 2.4.9 2.4 2.1 0 1.6-2.4 1.8-2.4 3.6M12 16.6h.01"/></svg>',
     logout: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4.6H5.6a1 1 0 0 0-1 1v12.8a1 1 0 0 0 1 1H10M14.4 8.2l3.8 3.8-3.8 3.8M8.6 12h9.2"/></svg>',
     chev: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
     scan: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 8V5.4A1.4 1.4 0 0 1 5.4 4H8M16 4h2.6A1.4 1.4 0 0 1 20 5.4V8M20 16v2.6a1.4 1.4 0 0 1-1.4 1.4H16M8 20H5.4A1.4 1.4 0 0 1 4 18.6V16"/><rect x="7.5" y="7.5" width="3.5" height="3.5" rx=".6"/><rect x="13" y="7.5" width="3.5" height="3.5" rx=".6"/><rect x="7.5" y="13" width="3.5" height="3.5" rx=".6"/></svg>',
-    sync: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 12a7.4 7.4 0 1 1-2.2-5.3"/><path d="M19.4 4.4v4.2h-4.2"/></svg>'
+    sync: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 12a7.4 7.4 0 1 1-2.2-5.3"/><path d="M19.4 4.4v4.2h-4.2"/></svg>',
+    update: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7.6 8.4L12 4l4.4 4.4M4.6 20h14.8"/></svg>',
+    image: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="4.6" width="16.8" height="14.8" rx="2.4"/><circle cx="8.8" cy="9.6" r="1.5"/><path d="M4.4 17l4.8-4.4 3.4 3 2.6-2.3 4.4 4"/></svg>'
   };
 
   function choiceDialog(opts) {
@@ -483,11 +622,18 @@
       '<div class="choice-card">' + iconHtml + '<div class="choice-divider"></div>' +
         '<div class="choice-list">' + rows + '</div>' +
         '<div class="choice-divider"></div>' +
-        '<button type="button" class="choice-confirm" data-choice-ok>确认</button>' +
+        '<button type="button" class="choice-confirm" data-choice-ok>' + esc(t('确认')) + '</button>' +
       '</div>',
       { dismissible: true }
     );
     var selected = opts.current;
+    var list = $('.choice-list');
+    if (list) {
+      var active = $('.radio-mark.on', list);
+      if (active && active.parentNode && active.parentNode.scrollIntoView) {
+        try { active.parentNode.scrollIntoView({ block: 'center' }); } catch (e) {}
+      }
+    }
     $$('.choice-row').forEach(function (row) {
       row.addEventListener('click', function () {
         selected = row.dataset.value;
@@ -501,7 +647,7 @@
   }
 
   /* ================================================================
-   *  主题 / 字体
+   *  主题 / 字体大小（跟随系统 / 80%–140% 滑块）
    * ================================================================ */
   function applyTheme(pref) {
     var mode = pref || localStorage.getItem(LS.theme) || 'system';
@@ -511,16 +657,52 @@
     if (meta) meta.setAttribute('content', dark ? '#0e0e10' : '#f7f7f8');
   }
   function themeLabel(pref) {
-    return pref === 'light' ? '浅色' : (pref === 'dark' ? '深色' : '系统');
+    return pref === 'light' ? t('浅色') : (pref === 'dark' ? t('深色') : t('系统'));
   }
-  function applyFont(val) {
-    var px = Number(val) || 15;
-    if (px < 12) px = 15;
-    document.documentElement.style.setProperty('--chat-font', px + 'px');
+  function initFontPrefs() {
+    try {
+      if (localStorage.getItem(LS.fontFollow) == null && localStorage.getItem(LS.fontScale) == null && localStorage.getItem(LS.oldFont)) {
+        var old = localStorage.getItem(LS.oldFont);
+        var map = { '13.5': 0.9, '15': 1, '17': 1.13, '19': 1.27 };
+        localStorage.setItem(LS.fontFollow, '0');
+        localStorage.setItem(LS.fontScale, String(map[String(old)] || 1));
+        localStorage.removeItem(LS.oldFont);
+      }
+    } catch (e) {}
   }
-  function fontLabel(val) {
-    var map = { '13.5': '小', '15': '标准', '17': '大', '19': '特大' };
-    return map[String(val)] || '标准';
+  function fontFollow() {
+    try {
+      var v = localStorage.getItem(LS.fontFollow);
+      if (v == null) return true;
+      return v === '1';
+    } catch (e) { return true; }
+  }
+  function fontScale() {
+    var v = 1;
+    try { v = Number(localStorage.getItem(LS.fontScale)) || 1; } catch (e) { v = 1; }
+    if (v < 0.8) v = 0.8;
+    if (v > 1.4) v = 1.4;
+    return v;
+  }
+  function setFontPrefs(follow, scale) {
+    try {
+      localStorage.setItem(LS.fontFollow, follow ? '1' : '0');
+      localStorage.setItem(LS.fontScale, String(scale));
+    } catch (e) {}
+  }
+  function effectiveScale(follow, scale) {
+    return follow ? 1 : scale;
+  }
+  function applyFont(follow, scale) {
+    var f = follow == null ? fontFollow() : follow;
+    var s = scale == null ? fontScale() : scale;
+    var px = 15 * effectiveScale(f, s);
+    document.documentElement.style.setProperty('--chat-font', px.toFixed(1) + 'px');
+  }
+  function fontSizeLabel() {
+    if (fontFollow()) return t('跟随系统');
+    var s = fontScale();
+    return Math.abs(s - 1) < 0.001 ? t('标准') : (Math.round(s * 100) + '%');
   }
 
   /* ================================================================
@@ -529,8 +711,8 @@
   function bindWelcome() {
     $('#btnGithub').addEventListener('click', function () {
       if (!ensureAgreed()) return;
-      infoDialog('GitHub 登录即将开放',
-        '<p>GitHub 登录仍在等待审核，完成后即可使用。当前请先使用手机账号邮箱登录，或使用手机 App「扫一扫」扫码登录。</p>');
+      infoDialog(t('GitHub 登录即将开放'),
+        '<p>' + esc(t('GitHub 登录仍在等待审核，完成后即可使用。当前请先使用邮箱登录。')) + '</p>');
     });
     $('#btnEmail').addEventListener('click', function () {
       if (!ensureAgreed()) return;
@@ -588,14 +770,17 @@
   function showAgreementDialog() {
     openModal(
       '<div class="modal-card rel">' +
-        '<div class="modal-title">用户协议与隐私政策</div>' +
+        '<div class="modal-title">' + esc(t('用户协议及隐私政策')) + '</div>' +
         '<div class="modal-body">' +
-          '<p>欢迎使用 AbyssSeek 网页版。请阅读并同意 <a href="terms.html" target="_blank" rel="noopener">《用户协议》</a> 与 <a href="privacy.html" target="_blank" rel="noopener">《隐私政策》</a>。</p>' +
-          '<p>网页版与手机 App 共用同一个账号和云端对话数据。登录请求会在您的手机上显示当前登录设备与 IP，需由您在手机上确认授权。</p>' +
+          '<p>' + esc(t('需要同意协议后才能登录')) + '：' +
+            '<a href="terms.html" target="_blank" rel="noopener">' + esc(t('用户协议')) + '</a> ' +
+            esc(t('与')) + ' <a href="privacy.html" target="_blank" rel="noopener">' + esc(t('隐私政策')) + '</a>' +
+          '</p>' +
+          '<p>' + esc(t('与手机 App 共用同一个账号和云端对话')) + '。</p>' +
         '</div>' +
         '<div class="modal-actions">' +
-          '<button type="button" class="plain" data-act="disagree">不同意</button>' +
-          '<button type="button" data-act="agree">同意并继续</button>' +
+          '<button type="button" class="plain" data-act="disagree">' + esc(t('拒绝')) + '</button>' +
+          '<button type="button" data-act="agree">' + esc(t('同意')) + '</button>' +
         '</div>' +
       '</div>',
       { dismissible: false }
@@ -604,7 +789,7 @@
       var box = $('#agreeBox');
       if (box) box.checked = false;
       closeModal();
-      toast('需要同意协议后才能登录');
+      toast(t('需要同意协议后才能登录'));
     });
     $('[data-act="agree"]').addEventListener('click', function () {
       localStorage.setItem(LS.seen, '1');
@@ -624,33 +809,35 @@
     var password = $('#passInput').value;
     var errEl = $('#emailError');
     errEl.textContent = '';
-    if (!validEmail(email)) { errEl.textContent = '请输入正确的邮箱地址'; return; }
-    if (password.length < 6) { errEl.textContent = '密码至少需要 6 位'; return; }
-    if (!cloudReady()) { errEl.textContent = '云端账号服务暂不可用'; return; }
+    if (!validEmail(email)) { errEl.textContent = t('请输入正确的邮箱地址'); return; }
+    if (password.length < 6) { errEl.textContent = t('密码至少需要 6 位'); return; }
+    if (!cloudReady()) { errEl.textContent = t('云端账号服务暂不可用'); return; }
     state.loginBusy = true;
     var btn = $('#emailSubmit');
     btn.disabled = true;
-    showLoading('正在校验账号信息…');
+    btn.textContent = t('登录中…');
+    showLoading(t('登录中…'));
     try {
       var arr = await readAccounts();
       var acc = findAccount(arr, email);
       var blocked = accountBlocked(acc);
       if (blocked) throw new Error(blocked);
       var hash = await pbkdf2Hex(password, acc.salt || '', acc.iter || 12000);
-      if (String(hash).toLowerCase() !== String(acc.hash || '').toLowerCase()) throw new Error('邮箱或密码不正确');
-      setLoadingText('登录成功，正在同步对话…');
+      if (String(hash).toLowerCase() !== String(acc.hash || '').toLowerCase()) throw new Error(t('邮箱或密码不正确'));
       var session = sessionFromAccount(acc, 'email');
       hideLoading(true);
       state.loginBusy = false;
       btn.disabled = false;
+      btn.textContent = t('登录');
       clearEmailForm();
       enterApp(session);
-      toast('欢迎回来，' + session.nickname);
+      toast(t('登录') + ' · ' + session.nickname);
     } catch (e) {
       hideLoading(true);
       state.loginBusy = false;
       btn.disabled = false;
-      errEl.textContent = (e && e.name === 'CloudError') ? ('云端服务连接失败：' + e.message) : (e.message || '登录失败');
+      btn.textContent = t('登录');
+      errEl.textContent = (e && e.name === 'CloudError') ? (t('云端服务连接失败：') + e.message) : (e.message || t('登录失败'));
     }
   }
 
@@ -659,14 +846,14 @@
    * ================================================================ */
   function detectDevice() {
     var ua = navigator.userAgent || '';
-    var os = '未知系统';
+    var os = t('未知设备');
     if (/HarmonyOS/i.test(ua)) os = 'HarmonyOS';
     else if (/Android/i.test(ua)) os = 'Android';
     else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
     else if (/Windows/i.test(ua)) os = 'Windows';
     else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
     else if (/Linux/i.test(ua)) os = 'Linux';
-    var br = '浏览器';
+    var br = 'Browser';
     var m;
     if ((m = ua.match(/Edg\/(\d+)/))) br = 'Edge ' + m[1];
     else if ((m = ua.match(/OPR\/(\d+)/))) br = 'Opera ' + m[1];
@@ -674,15 +861,15 @@
     else if ((m = ua.match(/Firefox\/(\d+)/))) br = 'Firefox ' + m[1];
     else if ((m = ua.match(/Version\/(\d+).*Safari/))) br = 'Safari ' + m[1];
     var mobile = /Mobile|Android|iPhone|iPad/i.test(ua);
-    return os + ' · ' + br + ' · ' + (mobile ? '移动端' : '桌面端');
+    return os + ' · ' + br + ' · ' + (mobile ? 'Mobile' : 'Desktop');
   }
   async function fetchIP() {
     function withTimeout(p, ms) {
       return new Promise(function (resolve, reject) {
         var done = false;
-        var t = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, ms);
-        p.then(function (v) { if (!done) { done = true; clearTimeout(t); resolve(v); } },
-               function (e) { if (!done) { done = true; clearTimeout(t); reject(e); } });
+        var tm = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, ms);
+        p.then(function (v) { if (!done) { done = true; clearTimeout(tm); resolve(v); } },
+               function (e) { if (!done) { done = true; clearTimeout(tm); reject(e); } });
       });
     }
     function okIP(s) {
@@ -701,7 +888,7 @@
         var n = 0;
         jobs.forEach(function (j) { j.then(resolve, function () { if (++n === jobs.length) reject(new Error('all failed')); }); });
       });
-    } catch (e) { return '未知 IP'; }
+    } catch (e) { return t('未知 IP'); }
   }
 
   function stopQrLogin(deleteRemote) {
@@ -723,9 +910,9 @@
     card.dataset.state = stateName;
     var loading = $('#qrLoading');
     if (loading) loading.classList.toggle('hidden', stateName !== 'loading');
-    var t = $('#qrTitle'), s = $('#qrSub'), cd = $('#qrCountdown'), retry = $('#qrRefreshBtn');
-    if (title != null) t.textContent = title;
-    if (sub != null) s.textContent = sub;
+    var tt = $('#qrTitle'), ss = $('#qrSub'), cd = $('#qrCountdown'), retry = $('#qrRefreshBtn');
+    if (title != null && tt) tt.textContent = title;
+    if (sub != null && ss) ss.textContent = sub;
     var showRetry = stateName === 'rejected' || stateName === 'expired' || stateName === 'error';
     if (retry) retry.classList.toggle('hidden', !showRetry);
     if (cd) cd.classList.toggle('hidden', stateName === 'approved' || stateName === 'rejected' || stateName === 'expired' || stateName === 'error' || stateName === 'loading');
@@ -740,7 +927,7 @@
       qr.make();
       box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 1, scalable: true });
     } catch (e) {
-      box.innerHTML = '<div style="color:#333;font-size:12px;padding:10px;text-align:center">二维码生成失败</div>';
+      box.innerHTML = '<div style="color:#333;font-size:12px;padding:10px;text-align:center">' + esc(t('登录失败')) + '</div>';
     }
   }
 
@@ -753,15 +940,10 @@
     var mm = String(Math.floor(sec / 60)).padStart(2, '0');
     var ss = String(sec % 60).padStart(2, '0');
     var cd = $('#qrCountdown');
-    if (cd) cd.textContent = '二维码有效期 ' + mm + ':' + ss;
-    if (left <= 0 && (qr.doc.status === 'pending' || !qr.doc.status)) {
+    if (cd) cd.textContent = mm + ':' + ss;
+    if (left <= 0 && (qr.doc.status === 'pending' || !qr.doc.status || qr.doc.status === 'scanned')) {
       qr.doc.status = 'expired';
-      setQrCard('expired', '二维码已过期', '请在手机上刷新二维码，或点击下方按钮重新生成');
-      clearInterval(qr.pollTimer);
-      clearInterval(qr.tickTimer);
-    } else if (left <= 0 && qr.doc.status === 'scanned') {
-      qr.doc.status = 'expired';
-      setQrCard('expired', '二维码已过期', '请重新生成二维码后再扫码');
+      setQrCard('expired', t('二维码已过期'), t('重新扫码'));
       clearInterval(qr.pollTimer);
       clearInterval(qr.tickTimer);
     }
@@ -772,7 +954,7 @@
     if (state.view !== 'qr') showView('qr');
     var qr = { alive: true, sid: '', key: '', doc: null, sha: '', polling: false, handled: false, pollTimer: 0, tickTimer: 0 };
     state.qr = qr;
-    setQrCard('loading', '正在生成二维码…', '请稍候');
+    setQrCard('loading', t('使用手机 App 扫一扫'), t('打开 AbyssSeek → 设置 → 扫一扫'));
     var cd = $('#qrCountdown'); if (cd) cd.classList.add('hidden');
     var retry = $('#qrRefreshBtn'); if (retry) retry.classList.add('hidden');
     $('#qrCanvas').innerHTML = '';
@@ -781,9 +963,9 @@
       if (sid && key) {
         var existing = await cloudGet('qrsessions/' + sid + '.json');
         if (!qr.alive) return;
-        if (!existing) throw new Error('二维码已失效，请刷新后重试');
+        if (!existing) throw new Error(t('二维码无效或已过期'));
         doc = JSON.parse(existing.text);
-        if (doc.keyHash !== await sha256Hex(key)) throw new Error('二维码无效');
+        if (doc.keyHash !== await sha256Hex(key)) throw new Error(t('二维码无效或已过期'));
         sha = existing.sha;
       } else {
         sid = randomHex(16);
@@ -802,7 +984,7 @@
           createdAt: now,
           expiresAt: now + QR_TTL,
           status: 'pending',
-          site: 'AbyssSeek 网页版'
+          site: 'AbyssSeek web'
         };
         var put = await cloudPut('qrsessions/' + sid + '.json', JSON.stringify(doc, null, 2) + '\n', 'create web login qr session', null);
         sha = put.sha;
@@ -819,7 +1001,7 @@
       updateQrCountdown();
     } catch (e) {
       if (!qr.alive) return;
-      setQrCard('error', '二维码生成失败', (e && e.message) ? e.message : '请检查网络后重试');
+      setQrCard('error', t('登录失败'), (e && e.message) ? e.message : t('网络异常，请检查你的网络状况'));
     }
   }
 
@@ -830,7 +1012,7 @@
       var d = await cloudGet('qrsessions/' + qr.sid + '.json');
       if (!qr.alive || state.qr !== qr) return;
       if (!d) {
-        setQrCard('error', '二维码已失效', '请点击下方按钮刷新二维码');
+        setQrCard('error', t('二维码已过期'), t('重新扫码'));
         clearInterval(qr.pollTimer); clearInterval(qr.tickTimer);
         return;
       }
@@ -849,24 +1031,24 @@
     if (!qr || !qr.alive) return;
     var st = doc.status || 'pending';
     if (st === 'scanned') {
-      setQrCard('scanned', '已扫码', '等待在手机上同意登录…');
+      setQrCard('scanned', t('已扫码'), t('等待在手机上同意登录…'));
       var cd = $('#qrCountdown'); if (cd) cd.classList.remove('hidden');
     } else if (st === 'rejected') {
-      setQrCard('rejected', '已取消登录', '你已在手机上拒绝本次登录，可刷新二维码重试');
+      setQrCard('rejected', t('已拒绝本次登录'), t('重新扫码'));
       clearInterval(qr.pollTimer); clearInterval(qr.tickTimer);
     } else if (st === 'approved') {
       if (qr.handled) return;
       qr.handled = true;
       clearInterval(qr.pollTimer); clearInterval(qr.tickTimer);
-      setQrCard('approved', '已确认登录', '已收到手机授权，正在进入 AbyssSeek…');
+      setQrCard('approved', t('已同意登录'), t('请回到网页继续操作'));
       var cd2 = $('#qrCountdown'); if (cd2) cd2.classList.add('hidden');
       finishQrLogin(qr, doc);
     } else if (st === 'expired' || Date.now() > doc.expiresAt) {
-      setQrCard('expired', '二维码已过期', '请点击下方按钮重新生成二维码');
+      setQrCard('expired', t('二维码已过期'), t('重新扫码'));
       clearInterval(qr.pollTimer); clearInterval(qr.tickTimer);
     } else {
       if ($('#qrCard').dataset.state !== 'waiting') {
-        setQrCard('waiting', '使用手机 App 扫一扫', '打开 AbyssSeek → 设置 → 扫一扫');
+        setQrCard('waiting', t('使用手机 App 扫一扫'), t('打开 AbyssSeek → 设置 → 扫一扫'));
       }
     }
   }
@@ -874,7 +1056,7 @@
   async function finishQrLogin(qr, doc) {
     try {
       var email = normalizeEmail(doc.email || doc.approvedEmail || '');
-      if (!email) throw new Error('授权信息不完整');
+      if (!email) throw new Error(t('登录失败'));
       var arr = await readAccounts();
       var acc = findAccount(arr, email);
       var blocked = accountBlocked(acc);
@@ -887,9 +1069,9 @@
       }
       try { history.replaceState(null, '', location.pathname + location.search); } catch (ignored) {}
       enterApp(session);
-      toast('已通过手机确认登录');
+      toast(t('已同意登录'));
     } catch (e) {
-      setQrCard('error', '登录失败', (e && e.message) ? e.message : '请刷新二维码重试');
+      setQrCard('error', t('登录失败'), (e && e.message) ? e.message : t('重新扫码'));
     }
   }
 
@@ -970,15 +1152,95 @@
     var dels = d.deleted.slice().sort(function (x, y) { return x.id.localeCompare(y.id); });
     return JSON.stringify({ convs: convs, deleted: dels });
   }
-  function localChatKey(email) { return 'abyss_web_chats_v1_' + email; }
+
+  /* ---------- IndexedDB 本地缓存（替代 5MB localStorage 配额） ---------- */
+  var DB_NAME = 'abyss_web_db_v1';
+  var DB_STORE = 'chats';
+  function openDb() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { resolve(null); return; }
+      var req;
+      try { req = indexedDB.open(DB_NAME, 1); } catch (e) { resolve(null); return; }
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function idbGetChats(email) {
+    return openDb().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(DB_STORE, 'readonly');
+          var req = tx.objectStore(DB_STORE).get(email);
+          req.onsuccess = function () { resolve(req.result || null); };
+          req.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      });
+    }).catch(function () { return null; });
+  }
+  function idbSetChats(email, data) {
+    return openDb().then(function (db) {
+      if (!db) return false;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).put(data, email);
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { resolve(false); };
+        } catch (e) { resolve(false); }
+      });
+    }).catch(function () { return false; });
+  }
+  function idbDeleteChats(email) {
+    return openDb().then(function (db) {
+      if (!db) return;
+      try {
+        var tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).delete(email);
+      } catch (e) {}
+    }).catch(function () {});
+  }
+  function legacyChatKey(email) { return 'abyss_web_chats_v1_' + email; }
+  function cleanupLegacyStorage() {
+    try {
+      var drop = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k) continue;
+        if (k.indexOf('abyss_web_api_v1_') === 0) drop.push(k);
+      }
+      drop.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) {}
+  }
+  /** Loads IndexedDB cache, migrating old localStorage conversations on first use. */
+  async function loadLocalChats(email) {
+    cleanupLegacyStorage();
+    var raw = await idbGetChats(email);
+    var legacy = null;
+    try { legacy = localStorage.getItem(legacyChatKey(email)); } catch (e) {}
+    if (legacy) {
+      try { localStorage.removeItem(legacyChatKey(email)); } catch (e) {}
+      if (!raw) raw = legacy;
+      else {
+        var merged = mergeChatData(raw, legacy);
+        merged.email = email;
+        raw = JSON.stringify(merged);
+      }
+      await idbSetChats(email, raw);
+    }
+    return raw;
+  }
   function saveLocalChats() {
     if (!state.account) return;
     state.chatData.email = state.account.email;
-    try {
-      localStorage.setItem(localChatKey(state.account.email), JSON.stringify(state.chatData));
-    } catch (e) {
-      toast('本地存储空间不足，部分对话可能未保存');
-    }
+    var email = state.account.email;
+    idbSetChats(email, JSON.stringify(state.chatData)).then(function (ok) {
+      if (!ok) toast(t('网络异常，请检查你的网络状况'));
+    });
   }
   function currentConv() {
     if (!state.currentId) return null;
@@ -987,33 +1249,18 @@
     }
     return null;
   }
-  function apiKey(email) { return 'abyss_web_api_v1_' + email; }
-  function loadApi(email) {
-    var cfg = { base: '', key: '', model: 'abyssseek-chat' };
-    try {
-      var raw = localStorage.getItem(apiKey(email));
-      if (raw) {
-        var o = JSON.parse(raw);
-        cfg.base = o.base || ''; cfg.key = o.key || ''; cfg.model = o.model || 'abyssseek-chat';
-      }
-    } catch (e) {}
-    if (!cfg.model) cfg.model = 'abyssseek-chat';
-    state.api = cfg;
+  function convTitle(c) {
+    var s = c && c.title ? String(c.title) : '';
+    if (!s || s === '新对话' || s === '开启新对话') return t('新对话');
+    return s;
   }
-  function saveApi(cfg) {
-    state.api = cfg;
-    if (state.account) {
-      try { localStorage.setItem(apiKey(state.account.email), JSON.stringify(cfg)); } catch (e) {}
-    }
-  }
-  function configured() { return !!(state.api && state.api.base && state.api.base.trim()); }
 
   function scheduleSync(delay) {
     if (!state.account) return;
     clearTimeout(state.syncTimer);
     state.syncTimer = setTimeout(function () { syncCloudChats(); }, delay == null ? 900 : delay);
   }
-  async function pullCloudChats() {
+  async function pullCloudChats(rethrow) {
     if (!state.account) return;
     var email = state.account.email;
     try {
@@ -1029,10 +1276,10 @@
       if (!state.sending) renderChatArea();
       if (!d || canonicalChats(merged) !== canonicalChats(remote)) scheduleSync(60);
     } catch (e) {
-      // 离线时只用本地数据
+      if (rethrow) throw e;
     }
   }
-  async function syncCloudChats() {
+  async function syncCloudChats(rethrow) {
     if (!state.account) return;
     if (state.syncing) { state.syncAgain = true; return; }
     state.syncing = true;
@@ -1065,7 +1312,7 @@
         }
       }
     } catch (e) {
-      // 离线或云端暂不可用：保留本地数据
+      if (rethrow) throw e;
     } finally {
       state.syncing = false;
       if (state.syncAgain) { state.syncAgain = false; scheduleSync(250); }
@@ -1073,18 +1320,19 @@
   }
 
   /* ================================================================
-   *  进入主界面
+   *  进入主界面 / 会话与头像
    * ================================================================ */
-  function enterApp(session) {
+  async function enterApp(session) {
     state.account = session;
     state.currentId = null;
     state.sending = false;
     state.pendingImage = '';
+    state.avatarDataUrl = '';
     clearTimeout(state.syncTimer);
-    try { localStorage.setItem(LS.session, JSON.stringify(session)); } catch (e) {}
-    loadApi(session.email);
+    saveSessionLocal();
     var localRaw = null;
-    try { localRaw = localStorage.getItem(localChatKey(session.email)); } catch (e) {}
+    try { localRaw = await loadLocalChats(session.email); } catch (e) { localRaw = null; }
+    if (!state.account || state.account.email !== session.email) return;
     state.chatData = normalizeChatData(localRaw);
     state.chatData.email = session.email;
     closeModal();
@@ -1096,7 +1344,22 @@
     renderChatArea();
     showView('app');
     pullCloudChats();
+    loadCloudAvatar();
     verifyStoredSession(session);
+  }
+  async function loadCloudAvatar() {
+    if (!state.account) return;
+    var email = state.account.email;
+    if (state.account.qq || state.account.avatarUrl || state.avatarDataUrl) { updateSidebarUser(); return; }
+    try {
+      var d = await cloudGet('users/' + email + '/avatar.png');
+      if (!state.account || state.account.email !== email) return;
+      if (d && d.contentB64) {
+        state.avatarDataUrl = 'data:image/png;base64,' + d.contentB64;
+        if (state.account.qq || state.account.avatarUrl) state.avatarDataUrl = '';
+        updateSidebarUser();
+      }
+    } catch (e) {}
   }
   async function verifyStoredSession(session) {
     try {
@@ -1109,12 +1372,25 @@
         toast(blocked);
         return;
       }
+      var prof = null;
+      try {
+        var pd = await cloudGet('users/' + normalizeEmail(session.email) + '/profile.json');
+        if (pd && pd.text) prof = JSON.parse(pd.text);
+      } catch (e) { prof = null; }
+      if (!state.account || state.account.email !== session.email) return;
       var fresh = sessionFromAccount(acc, session.method || 'email');
+      if (prof) {
+        if (prof.nickname) fresh.nickname = prof.nickname;
+        if (prof.qq != null) fresh.qq = acc.qq || prof.qq;
+        if (prof.avatarUrl) fresh.avatarUrl = prof.avatarUrl;
+      }
       fresh.loginAt = session.loginAt || Date.now();
       state.account = fresh;
-      try { localStorage.setItem(LS.session, JSON.stringify(fresh)); } catch (e) {}
+      saveSessionLocal();
       updateSidebarUser();
       updateNoticeBanner();
+      if (fresh.qq || fresh.avatarUrl) { state.avatarDataUrl = ''; }
+      else if (!state.avatarDataUrl) loadCloudAvatar();
     } catch (e) {
       // 网络不可用时继续使用本地会话
     }
@@ -1122,9 +1398,11 @@
   function updateSidebarUser() {
     if (!state.account) return;
     var nick = state.account.nickname || nicknameFromEmail(state.account.email);
+    var initial = initialOf(state.account);
     $('#sideName').textContent = nick;
     $('#sideEmail').textContent = state.account.email;
-    $('#sideAvatar').textContent = (nick.trim().charAt(0) || state.account.email.charAt(0) || 'A').toUpperCase();
+    var av = $('#sideAvatar');
+    if (av) av.innerHTML = avatarInner(state.account, initial);
   }
   function updateNoticeBanner() {
     var b = $('#noticeBanner');
@@ -1133,19 +1411,18 @@
     }
     var d = state.account.cancelAt > 0 ? new Date(state.account.cancelAt) : null;
     var when = d ? (d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')) : '';
-    b.textContent = '账号注销申请中' + (when ? '，将于 ' + when + ' 生效' : '') + '。如需撤销，请打开手机 App → 设置 → 账号管理 → 取消注销。';
+    b.textContent = t('账号注销申请中，将于 ') + (when ? when : '');
     b.classList.remove('hidden');
   }
   function logoutLocal() {
     stopQrLogin(false);
-    if (state.streamAbort) { try { state.streamAbort.abort(); } catch (e) {} }
     state.account = null;
     state.currentId = null;
-    state.chats = null;
     state.chatData = { email: '', updatedAt: 0, convs: [], deleted: [] };
     state.sending = false;
     state.pendingImage = '';
     state.qr = null;
+    state.avatarDataUrl = '';
     try { localStorage.removeItem(LS.session); } catch (e) {}
     closeModal();
     closeDrawer();
@@ -1153,15 +1430,15 @@
   }
   function logoutFlow() {
     confirmDialog({
-      title: '确认退出登录？',
-      bodyHtml: '<p style="text-align:center">退出登录后，你可以随时使用邮箱或扫码重新登录。</p>',
-      cancelText: '取消',
-      okText: '退出登录',
+      title: t('确认退出登录？'),
+      bodyHtml: '<p style="text-align:center">' + esc(t('退出登录后，你可以随时重新登录。')) + '</p>',
+      cancelText: t('取消'),
+      okText: t('退出登录'),
       danger: true,
       onOk: function () {
         stopQrLogin(false);
         logoutLocal();
-        toast('已退出登录');
+        toast(t('退出登录'));
       }
     });
   }
@@ -1179,19 +1456,18 @@
     var list = $('#convList');
     var convs = sortedConvs();
     if (!convs.length) {
-      list.innerHTML = '<div class="conv-empty">暂无历史对话</div>';
+      list.innerHTML = '<div class="conv-empty">' + esc(t('暂无历史对话')) + '</div>';
       return;
     }
     list.innerHTML = convs.map(function (c) {
       return '<div class="conv-item' + (c.id === state.currentId ? ' active' : '') + '" data-conv="' + esc(c.id) + '">' +
-        '<span class="ctitle">' + esc(c.title || '新对话') + '</span>' +
-        '<button type="button" class="cdel" data-del-conv="' + esc(c.id) + '" aria-label="删除对话">' +
+        '<span class="ctitle">' + esc(convTitle(c)) + '</span>' +
+        '<button type="button" class="cdel" data-del-conv="' + esc(c.id) + '" aria-label="' + esc(t('删除')) + '">' +
           '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.6 7h14.8M9.2 7V4.8h5.6V7M6.6 7l.8 12.8a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.4 7"/></svg>' +
         '</button></div>';
     }).join('');
   }
   function startNewChat() {
-    if (state.sending) { toast('请等待当前回复完成，或先点击停止'); return; }
     state.currentId = null;
     renderConvList();
     renderChatArea();
@@ -1199,7 +1475,6 @@
     $('#inputBox').focus();
   }
   function openConv(id) {
-    if (state.sending) { toast('请等待当前回复完成，或先点击停止'); return; }
     state.currentId = id;
     renderConvList();
     renderChatArea();
@@ -1210,10 +1485,10 @@
     for (var i = 0; i < state.chatData.convs.length; i++) if (state.chatData.convs[i].id === id) target = state.chatData.convs[i];
     if (!target) return;
     confirmDialog({
-      title: '删除对话？',
-      bodyHtml: '<p style="text-align:center">删除后，该对话将从本机和云端同时移除，无法恢复。</p>',
-      cancelText: '取消',
-      okText: '删除',
+      title: t('删除该对话'),
+      bodyHtml: '<p style="text-align:center">' + esc(t('删除后，该对话将不可恢复')) + '</p>',
+      cancelText: t('取消'),
+      okText: t('删除'),
       danger: true,
       onOk: function () {
         state.chatData.convs = state.chatData.convs.filter(function (c) { return c.id !== id; });
@@ -1223,7 +1498,7 @@
         renderConvList();
         renderChatArea();
         scheduleSync(120);
-        toast('对话已删除');
+        toast(t('删除成功'));
       }
     });
   }
@@ -1240,19 +1515,15 @@
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
     return s;
   }
-  function mdToHtml(src, streaming) {
+  function mdToHtml(src) {
     var text = String(src == null ? '' : src).replace(/\r\n/g, '\n');
     if (!text) return '';
-    if (streaming) {
-      var fences = (text.match(/```/g) || []).length;
-      if (fences % 2 === 1) text += '\n```';
-    }
     var blocks = [];
     text = text.replace(/```([^\n`]*)\n([\s\S]*?)```/g, function (m, lang, code) {
-      var l = (lang || '代码').trim() || '代码';
+      var l = (lang || t('代码')).trim() || t('代码');
       var idx = blocks.length;
       blocks.push('<pre class="code"><div class="code-head"><span>' + esc(l) + '</span>' +
-        '<button type="button" data-copy-code>复制</button></div><code>' +
+        '<button type="button" data-copy-code>' + esc(t('复制')) + '</button></div><code>' +
         esc(code.replace(/\n$/, '')) + '</code></pre>');
       return '\u0000CODE' + idx + '\u0000';
     });
@@ -1299,7 +1570,7 @@
       para.push(line);
     }
     flushPara(); closeList();
-    return html;
+    return blocks.length ? html.replace(/\u0000CODE(\d+)\u0000/g, function (m, n) { return blocks[Number(n)] || ''; }) : html;
   }
 
   function iconCopy() { return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.4" y="8.4" width="10.8" height="10.8" rx="1.4"/><path d="M5.8 15.6H5a1.2 1.2 0 0 1-1.2-1.2V5a1.2 1.2 0 0 1 1.2-1.2h9.4A1.2 1.2 0 0 1 15.6 5v.8"/></svg>'; }
@@ -1311,7 +1582,7 @@
     var conv = currentConv();
     var hero = $('#welcomeHero');
     var box = $('#messages');
-    $('#chatTitle').textContent = conv ? (conv.title || '新对话') : '新对话';
+    $('#chatTitle').textContent = conv ? convTitle(conv) : t('新对话');
     if (!conv || !conv.msgs.length) {
       hero.classList.remove('hidden');
       box.innerHTML = '';
@@ -1324,48 +1595,41 @@
       var m = conv.msgs[i];
       if (m.role === 'user') {
         html += '<div class="msg user"><div class="bubble">' +
-          (m.img ? '<img class="msg-img" alt="图片" src="' + esc(m.img) + '">' : '') +
+          (m.img ? '<img class="msg-img" alt="' + esc(t('图片')) + '" src="' + esc(m.img) + '">' : '') +
           esc(m.text || '') + '</div></div>';
       } else {
-        var live = state.sending && state.streamMsg === m;
         var bodyHtml = '';
         if (m.reason) {
-          var secs = m.thinkSec > 0 ? m.thinkSec : Math.max(1, Math.ceil((Date.now() - state.streamStart) / 1000));
-          var summary = live ? '正在深度思考…' : ('已深度思考（用时 ' + secs + ' 秒）');
-          bodyHtml += '<details class="think"' + (live ? ' open' : '') + '><summary>' + esc(summary) + '</summary><div class="think-body">' + esc(m.reason) + '</div></details>';
+          var secs = m.thinkSec > 0 ? m.thinkSec : 1;
+          var summary = t('已思考（用时 {count} 秒）').replace('{count}', String(secs));
+          bodyHtml += '<details class="think"><summary>' + esc(summary) + '</summary><div class="think-body">' + esc(m.reason) + '</div></details>';
         }
         if (m.text) {
-          bodyHtml += '<div class="md">' + (m.error ? '<div class="msg-error">' + esc(m.text) + '</div>' : mdToHtml(m.text, live)) + '</div>';
-        } else if (live) {
-          bodyHtml += '<div class="typing"><i></i><i></i><i></i></div>';
+          bodyHtml += '<div class="md">' + (m.error ? '<div class="msg-error">' + esc(m.text) + '</div>' : mdToHtml(m.text)) + '</div>';
         }
         var actions = '<div class="msg-actions">' +
-          (m.text ? '<button type="button" class="act-btn" data-copy-msg="' + i + '">' + iconCopy() + '<span>复制</span></button>' : '') +
-          (i === lastIdx && !live ? '<button type="button" class="act-btn" data-regen-msg="' + i + '">' + iconRegen() + '<span>重新生成</span></button>' : '') +
-          (i === lastIdx && !live ? '<button type="button" class="act-btn" data-like-msg="' + i + '">' + iconLike() + '</button>' +
+          (m.text ? '<button type="button" class="act-btn" data-copy-msg="' + i + '">' + iconCopy() + '<span>' + esc(t('复制')) + '</span></button>' : '') +
+          (i === lastIdx ? '<button type="button" class="act-btn" data-regen-msg="' + i + '">' + iconRegen() + '<span>' + esc(t('重新生成')) + '</span></button>' : '') +
+          (i === lastIdx ? '<button type="button" class="act-btn" data-like-msg="' + i + '">' + iconLike() + '</button>' +
             '<button type="button" class="act-btn" data-dislike-msg="' + i + '">' + iconDislike() + '</button>' : '') +
           '</div>';
         html += '<div class="msg assistant"><img class="assistant-avatar" src="assets/logo.png" alt=""><div class="msg-body">' + bodyHtml + actions + '</div></div>';
       }
     }
     box.innerHTML = html;
-    if (!state._restoringScroll) scrollToBottom();
+    scrollToBottom();
   }
   function scrollToBottom() {
     var sc = $('#chatScroll');
     if (sc) sc.scrollTop = sc.scrollHeight;
   }
-  function scheduleStreamRender() {
-    if (state.streamRenderTimer) return;
-    state.streamRenderTimer = setTimeout(function () {
-      state.streamRenderTimer = 0;
-      if (state.view === 'app') renderChatArea();
-    }, 55);
-  }
 
   /* ================================================================
-   *  输入框与发送
+   *  输入框与固定等待回复（无模型 API 配置）
    * ================================================================ */
+  function waitingReply() {
+    return t('等待开发者把模型开发出来后，接上之后进行使用，请敬请期待');
+  }
   function autoGrowInput() {
     var el = $('#inputBox');
     el.style.height = 'auto';
@@ -1373,219 +1637,62 @@
   }
   function updateComposerState() {
     var btn = $('#sendBtn');
-    if (state.sending) {
-      btn.classList.remove('disabled');
-      btn.classList.add('stop');
-      btn.setAttribute('aria-label', '停止生成');
-      btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>';
-    } else {
-      btn.classList.remove('stop');
-      btn.setAttribute('aria-label', '发送');
-      var has = $('#inputBox').value.trim().length > 0 || !!state.pendingImage;
-      btn.classList.toggle('disabled', !has);
-      btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
-    }
+    if (!btn) return;
+    btn.classList.remove('stop');
+    btn.setAttribute('aria-label', t('发送'));
+    btn.removeAttribute('data-i18n-aria');
+    var has = $('#inputBox').value.trim().length > 0 || !!state.pendingImage;
+    btn.classList.toggle('disabled', !has);
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
   }
-  function handleSend() {
-    if (state.sending) { stopStream(); return; }
-    sendMessage();
-  }
-  function stopStream() {
-    if (state.streamAbort) { try { state.streamAbort.abort(); } catch (e) {} }
-  }
+  function handleSend() { sendMessage(); }
   function sendMessage() {
-    if (state.sending) return;
     var input = $('#inputBox');
     var text = input.value.trim();
     if (!text && !state.pendingImage) return;
-    if (!configured()) {
-      openApiConfig(function () { sendMessage(); });
-      return;
-    }
     var now = Date.now();
     var conv = currentConv();
     if (!conv) {
-      conv = normConv({ id: String(now), title: '新对话', updated: now, msgs: [] });
+      conv = normConv({ id: String(now) + Math.random().toString(36).slice(2, 6), title: '', updated: now, msgs: [] });
       state.chatData.convs.push(conv);
       state.currentId = conv.id;
     }
     var um = normMsg({ role: 'user', text: text, img: state.pendingImage || '', ts: now });
     conv.msgs.push(um);
-    if (!conv.title || conv.title === '新对话') {
-      var t = text || '图片';
-      conv.title = t.length > 18 ? t.slice(0, 18) + '…' : t;
+    if (!conv.title || conv.title === '新对话' || conv.title === '开启新对话') {
+      var label = text || t('图片');
+      conv.title = label.length > 18 ? label.slice(0, 18) + '…' : label;
     }
-    conv.updated = now;
+    var am = normMsg({ role: 'assistant', text: waitingReply(), ts: now + 1 });
+    conv.msgs.push(am);
+    conv.updated = now + 1;
     input.value = '';
     autoGrowInput();
     state.pendingImage = '';
     hideImgPreview();
     saveLocalChats();
     renderConvList();
-    startCompletion(conv);
-  }
-  function startCompletion(conv) {
-    var now = Date.now();
-    var am = normMsg({ role: 'assistant', text: '', reason: '', ts: now });
-    conv.msgs.push(am);
-    conv.updated = now;
-    state.sending = true;
-    state.streamMsg = am;
-    state.streamStart = now;
-    state.streamAbort = new AbortController();
-    updateComposerState();
     renderChatArea();
     scrollToBottom();
-    runStream(conv, am, state.streamAbort);
-  }
-  function endpointOf(base) {
-    var b = String(base || '').trim();
-    while (b.endsWith('/')) b = b.slice(0, -1);
-    if (b.endsWith('/chat/completions')) return b;
-    return b + '/chat/completions';
-  }
-  async function runStream(conv, am, controller) {
-    var started = Date.now();
-    try {
-      var messages = [];
-      for (var i = 0; i < conv.msgs.length; i++) {
-        var m = conv.msgs[i];
-        if (m === am) continue;
-        if (m.role === 'assistant' && (!m.text || !m.text.trim())) continue;
-        if (m.role === 'user') {
-          if (!m.text && !m.img) continue;
-          if (m.img && /^data:image\//.test(m.img)) {
-            messages.push({ role: 'user', content: [
-              { type: 'text', text: m.text || '' },
-              { type: 'image_url', image_url: { url: m.img } }
-            ] });
-          } else {
-            messages.push({ role: 'user', content: m.text || '' });
-          }
-        } else {
-          messages.push({ role: 'assistant', content: m.text || '' });
-        }
-      }
-      var body = {
-        model: (state.api.model || 'abyssseek-chat').trim() || 'abyssseek-chat',
-        messages: messages,
-        stream: true
-      };
-      var headers = { 'Content-Type': 'application/json', 'Accept': 'text/event-stream, application/json' };
-      if (state.api.key && state.api.key.trim()) headers['Authorization'] = 'Bearer ' + state.api.key.trim();
-      var res;
-      try {
-        res = await fetch(endpointOf(state.api.base), {
-          method: 'POST', headers: headers, body: JSON.stringify(body), signal: controller.signal
-        });
-      } catch (e) {
-        if (e && e.name === 'AbortError') throw e;
-        throw new Error('连接模型服务失败：' + (e && e.message ? e.message : '网络错误（请确认接口允许跨域访问）'));
-      }
-      if (!res.ok) {
-        var errText = '';
-        try { errText = await res.text(); } catch (ignored) {}
-        var msg = 'HTTP ' + res.status;
-        try { var ej = JSON.parse(errText); msg = (ej.error && (ej.error.message || ej.error)) || ej.message || msg; } catch (ignored2) {}
-        throw new Error('模型服务返回错误 ' + msg);
-      }
-      var ctype = (res.headers.get('content-type') || '').toLowerCase();
-      function applyDelta(content, reason) {
-        if (content) am.text += content;
-        if (reason) am.reason += reason;
-        scheduleStreamRender();
-      }
-      if (ctype.indexOf('text/event-stream') >= 0 && res.body && res.body.getReader) {
-        var reader = res.body.getReader();
-        var decoder = new TextDecoder('utf-8');
-        var buf = '';
-        var done = false;
-        while (!done) {
-          var chunk = await reader.read();
-          if (chunk.done) break;
-          buf += decoder.decode(chunk.value, { stream: true });
-          var nl;
-          while ((nl = buf.indexOf('\n')) >= 0) {
-            var line = buf.slice(0, nl).replace(/\r$/, '');
-            buf = buf.slice(nl + 1);
-            if (!line.startsWith('data:')) continue;
-            var data = line.slice(5).trim();
-            if (!data || data === '[DONE]') continue;
-            var j;
-            try { j = JSON.parse(data); } catch (ignored3) { continue; }
-            if (j.error) throw new Error((j.error && (j.error.message || j.error)) || '模型服务返回错误');
-            var ch = j.choices && j.choices[0];
-            if (!ch) continue;
-            var d = ch.delta || ch.message || {};
-            var c = d.content;
-            if (Array.isArray(c)) c = c.map(function (x) { return x && (x.text || x.content) || ''; }).join('');
-            applyDelta(c || '', d.reasoning_content || d.reasoning || '');
-          }
-        }
-        if (buf.startsWith('data:')) {
-          var last = buf.slice(5).trim();
-          if (last && last !== '[DONE]') {
-            try {
-              var lj = JSON.parse(last);
-              var lch = lj.choices && lj.choices[0];
-              var ld = lch && (lch.delta || lch.message);
-              if (ld) applyDelta(ld.content || '', ld.reasoning_content || ld.reasoning || '');
-            } catch (ignored4) {}
-          }
-        }
-      } else {
-        var txt = await res.text();
-        var full;
-        try { full = JSON.parse(txt); } catch (e) { throw new Error('解析模型响应失败'); }
-        if (full.error) throw new Error((full.error && (full.error.message || full.error)) || '模型服务返回错误');
-        var msgObj = full.choices && full.choices[0] && (full.choices[0].message || full.choices[0].delta);
-        if (!msgObj) throw new Error('模型服务返回了空结果');
-        am.text = typeof msgObj.content === 'string' ? msgObj.content : '';
-        am.reason = msgObj.reasoning_content || msgObj.reasoning || '';
-        if (!am.text && !am.reason) throw new Error('模型服务返回了空结果');
-      }
-      am.thinkSec = am.reason ? Math.max(1, Math.round((Date.now() - started) / 1000)) : 0;
-      am.stopped = false;
-      finishStream(conv, am);
-    } catch (e) {
-      if (e && e.name === 'AbortError') {
-        am.stopped = true;
-        if (am.reason) am.thinkSec = Math.max(1, Math.round((Date.now() - started) / 1000));
-        finishStream(conv, am);
-        return;
-      }
-      am.error = true;
-      if (!am.text) am.text = (e && e.message) ? e.message : '请求失败';
-      else am.text += '\n\n[输出中断：' + ((e && e.message) || '网络错误') + ']';
-      am.thinkSec = am.reason ? Math.max(1, Math.round((Date.now() - started) / 1000)) : 0;
-      finishStream(conv, am);
-    }
-  }
-  function finishStream(conv, am) {
-    if (state.streamMsg === am) {
-      state.sending = false;
-      state.streamAbort = null;
-      state.streamMsg = null;
-      state.streamRenderTimer && clearTimeout(state.streamRenderTimer);
-      state.streamRenderTimer = 0;
-    }
-    conv.updated = Date.now();
-    saveLocalChats();
-    updateComposerState();
-    renderChatArea();
-    scrollToBottom();
-    scheduleSync(400);
+    scheduleSync(320);
   }
   function regenerateMessage(idx) {
-    if (state.sending) { toast('请等待当前回复完成'); return; }
     var conv = currentConv();
     if (!conv) return;
     if (idx !== conv.msgs.length - 1) return;
     var last = conv.msgs[conv.msgs.length - 1];
     if (!last || last.role !== 'assistant') return;
-    conv.msgs.pop();
+    last.text = waitingReply();
+    last.reason = '';
+    last.img = '';
+    last.stopped = false;
+    last.thinkSec = 0;
+    last.error = false;
+    last.ts = Date.now();
+    conv.updated = last.ts;
     saveLocalChats();
-    startCompletion(conv);
+    renderChatArea();
+    scheduleSync(320);
   }
   function hideImgPreview() {
     state.pendingImage = '';
@@ -1597,12 +1704,12 @@
   }
   function compressImageFile(file) {
     return new Promise(function (resolve, reject) {
-      if (!file || !/^image\//.test(file.type)) { reject(new Error('请选择图片文件')); return; }
+      if (!file || !/^image\//.test(file.type)) { reject(new Error(t('无法读取这张图片，请选择其他图片'))); return; }
       var fr = new FileReader();
-      fr.onerror = function () { reject(new Error('读取图片失败')); };
+      fr.onerror = function () { reject(new Error(t('图片加载失败'))); };
       fr.onload = function () {
         var img = new Image();
-        img.onerror = function () { reject(new Error('图片加载失败')); };
+        img.onerror = function () { reject(new Error(t('图片加载失败'))); };
         img.onload = function () {
           var max = 1280;
           var w = img.width, h = img.height;
@@ -1624,41 +1731,147 @@
   }
 
   /* ================================================================
-   *  模型服务配置
+   *  头像获取 / 上传（QQ 头像或默认头像）
    * ================================================================ */
-  function openApiConfig(onSaved) {
-    var cfg = state.api || { base: '', key: '', model: 'abyssseek-chat' };
+  async function fetchQqAvatarBytes(qq) {
+    var target = 'q1.qlogo.cn/g?b=qq&nk=' + qq + '&s=640';
+    var url = 'https://images.weserv.nl/?url=' + encodeURIComponent(target);
+    var res;
+    try { res = await fetch(url, { cache: 'no-store' }); }
+    catch (e) { throw new Error(t('未能获取该 QQ 号的头像，请检查 QQ 号')); }
+    if (!res.ok) throw new Error(t('未能获取该 QQ 号的头像，请检查 QQ 号'));
+    var ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (ct && ct.indexOf('image/') < 0) throw new Error(t('未能获取该 QQ 号的头像，请检查 QQ 号'));
+    var buf = await res.arrayBuffer();
+    if (!buf || buf.byteLength < 500) throw new Error(t('未能获取该 QQ 号的头像，请检查 QQ 号'));
+    return new Uint8Array(buf);
+  }
+  function defaultAvatarBytes(initial) {
+    return new Promise(function (resolve) {
+      var cv = document.createElement('canvas');
+      cv.width = 256; cv.height = 256;
+      var ctx = cv.getContext('2d');
+      var g = ctx.createLinearGradient(0, 0, 256, 256);
+      g.addColorStop(0, '#3a57e8');
+      g.addColorStop(1, '#7a90ff');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 118px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((initial || 'A').toUpperCase(), 128, 136);
+      cv.toBlob(function (blob) {
+        if (!blob) { resolve(new Uint8Array(0)); return; }
+        blob.arrayBuffer().then(function (b) { resolve(new Uint8Array(b)); }, function () { resolve(new Uint8Array(0)); });
+      }, 'image/png');
+    });
+  }
+  async function cloudPutAvatarBytes(email, bytes) {
+    var path = 'users/' + email + '/avatar.png';
+    for (var i = 0; i < 4; i++) {
+      var d = await cloudGet(path);
+      try {
+        return await cloudPutB64(path, bytesToB64(bytes), 'update avatar ' + email, d ? d.sha : null);
+      } catch (e) {
+        if (e && (e.status === 409 || e.status === 422)) { await sleep(280 * (i + 1)); continue; }
+        throw e;
+      }
+    }
+    throw new CloudError('HTTP 409', 409, 409);
+  }
+  async function saveAvatarChange(qqValue) {
+    if (!state.account) throw new Error(t('登录已失效'));
+    var email = state.account.email;
+    var qq = String(qqValue || '').trim();
+    var bytes, avatarUrl = '';
+    if (qq) {
+      bytes = await fetchQqAvatarBytes(qq);
+      avatarUrl = qlogoUrl(qq);
+    } else {
+      bytes = await defaultAvatarBytes(initialOf(state.account));
+      if (!bytes || bytes.length < 100) throw new Error(t('头像更新失败：'));
+    }
+    await cloudPutAvatarBytes(email, bytes);
+    await updateAccountAndProfile(email, { qq: qq, avatarUrl: avatarUrl }, { qq: qq }, 'update avatar ' + email);
+    if (!state.account || state.account.email !== email) return;
+    state.account.qq = qq;
+    state.account.avatarUrl = avatarUrl;
+    state.avatarDataUrl = qq ? '' : ('data:image/png;base64,' + bytesToB64(bytes));
+    saveSessionLocal();
+    updateSidebarUser();
+  }
+  function openAvatarDialog() {
+    if (!state.account) return;
+    closeModal();
+    var initial = initialOf(state.account);
+    var curQq = state.account.qq || '';
+    var hasAvatar = !!(state.account.qq || state.account.avatarUrl || state.avatarDataUrl);
+    var preview = avatarUrlFor(state.account) || '';
     openModal(
       '<div class="modal-card rel">' +
-        '<button type="button" class="modal-close-x" data-close-modal aria-label="关闭">×</button>' +
-        '<div class="modal-title">模型服务配置</div>' +
+        '<button type="button" class="modal-close-x" data-close-modal aria-label="' + esc(t('关闭')) + '">×</button>' +
+        '<div class="modal-title">' + esc(t('设置头像')) + '</div>' +
         '<div class="modal-body">' +
-          '<div class="config-field"><span class="field-label">API 地址</span>' +
-            '<input id="cfgBase" class="field" type="url" placeholder="API 地址，例如 https://api.example.com/v1" value="' + esc(cfg.base) + '"></div>' +
-          '<div class="config-field"><span class="field-label">API Key</span>' +
-            '<input id="cfgKey" class="field" type="password" placeholder="API Key（可留空）" value="' + esc(cfg.key) + '"></div>' +
-          '<div class="config-field"><span class="field-label">模型名称</span>' +
-            '<input id="cfgModel" class="field" type="text" placeholder="abyssseek-chat" value="' + esc(cfg.model || 'abyssseek-chat') + '"></div>' +
-          '<div class="config-hint">兼容 OpenAI 接口格式，AbyssSeek / vLLM / Ollama 均可接入。网页版直接由浏览器请求该接口，API Key 只保存在本机浏览器中。</div>' +
+          '<div class="avatar-edit-wrap">' +
+            '<div class="avatar avatar-lg" id="avatarPreview">' + avatarInner(state.account, initial) + '</div>' +
+          '</div>' +
+          '<p class="avatar-desc">' + esc(t('输入 QQ 号自动获取头像，不填将使用默认头像')) + '</p>' +
+          '<div class="config-field"><span class="field-label">' + esc(t('QQ 号')) + '</span>' +
+            '<input id="avatarQqInput" class="field" type="tel" inputmode="numeric" autocomplete="off" placeholder="' + esc(t('QQ 号')) + '" value="' + esc(curQq) + '"></div>' +
+          '<div id="avatarError" class="form-error" role="alert"></div>' +
         '</div>' +
         '<div class="modal-actions">' +
-          '<button type="button" class="plain" data-act="cancel">取消</button>' +
-          '<button type="button" data-act="save">保存</button>' +
+          (hasAvatar ? '<button type="button" class="plain danger" data-act="remove-avatar">' + esc(t('移除头像')) + '</button>' : '') +
+          '<button type="button" class="plain" data-close-modal>' + esc(t('取消')) + '</button>' +
+          '<button type="button" data-act="save-avatar">' + esc(t('保存')) + '</button>' +
         '</div>' +
-      '</div>'
+      '</div>',
+      { dismissible: true }
     );
-    $('[data-act="cancel"]').addEventListener('click', closeModal);
-    $('[data-act="save"]').addEventListener('click', function () {
-      var b = $('#cfgBase').value.trim();
-      while (b.endsWith('/')) b = b.slice(0, -1);
-      var k = $('#cfgKey').value.trim();
-      var m = $('#cfgModel').value.trim();
-      if (m.length === 0) m = 'abyssseek-chat';
-      saveApi({ base: b, key: k, model: m });
-      closeModal();
-      toast('模型服务已保存');
-      if (onSaved) onSaved();
+    var input = $('#avatarQqInput');
+    var err = $('#avatarError');
+    function updatePreview() {
+      var q = (input.value || '').trim();
+      var box = $('#avatarPreview');
+      if (!box) return;
+      if (/^[1-9]\d{4,11}$/.test(q)) {
+        box.innerHTML = '<span class="avatar-fallback">' + esc(initial) + '</span><img src="' + esc(qlogoUrl(q)) + '" alt="" onerror="this.style.display=\'none\'">';
+      } else {
+        box.innerHTML = avatarInner(state.account, initial);
+      }
+    }
+    input.addEventListener('input', updatePreview);
+    var saveBtn = $('[data-act="save-avatar"]');
+    async function performSave(q) {
+      saveBtn.disabled = true;
+      err.textContent = '';
+      try {
+        await saveAvatarChange(q);
+        closeModal();
+        toast(t('头像已更新'));
+        openSettings();
+      } catch (e) {
+        var msg = (e && e.message) ? e.message : '';
+        if (msg.indexOf(t('头像更新失败：')) === 0 || msg === t('未能获取该 QQ 号的头像，请检查 QQ 号') || msg === t('请输入正确的 QQ 号')) {
+          err.textContent = msg;
+        } else {
+          err.textContent = t('头像更新失败：') + msg;
+        }
+        saveBtn.disabled = false;
+      }
+    }
+    saveBtn.addEventListener('click', function () {
+      var q = (input.value || '').trim();
+      if (q && !/^[1-9]\d{4,11}$/.test(q)) { err.textContent = t('请输入正确的 QQ 号'); return; }
+      performSave(q);
     });
+    var removeBtn = $('[data-act="remove-avatar"]');
+    if (removeBtn) removeBtn.addEventListener('click', function () {
+      if (input) input.value = '';
+      performSave('');
+    });
+    setTimeout(function () { if (input) input.focus(); }, 80);
   }
 
   /* ================================================================
@@ -1667,49 +1880,51 @@
   function openSettings() {
     if (!state.account) return;
     var nick = state.account.nickname || nicknameFromEmail(state.account.email);
-    var initial = (nick.trim().charAt(0) || 'A').toUpperCase();
+    var initial = initialOf(state.account);
     var theme = localStorage.getItem(LS.theme) || 'system';
-    var font = localStorage.getItem(LS.font) || '15';
-    var apiBase = state.api && state.api.base ? state.api.base : '';
-    var apiHost = '';
-    try { apiHost = apiBase ? new URL(apiBase).host : ''; } catch (e) { apiHost = apiBase; }
+    var lp = langPref();
+    var langLabel = (!lp || lp === 'system') ? t('系统') : langName(resolveLang());
     var html =
       '<div class="modal-card settings-card rel">' +
         '<div class="settings-header">' +
           '<span style="width:38px"></span>' +
-          '<div class="settings-title">设置</div>' +
-          '<button type="button" class="icon-btn" data-close-modal aria-label="关闭">' +
+          '<div class="settings-title">' + esc(t('设置')) + '</div>' +
+          '<button type="button" class="icon-btn" data-close-modal aria-label="' + esc(t('关闭')) + '">' +
             '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
           '</button>' +
         '</div>' +
         '<div class="settings-scroll">' +
           '<div class="settings-profile">' +
-            '<div class="avatar">' + esc(initial) + '</div>' +
+            '<button type="button" class="avatar avatar-btn" data-set="avatar" aria-label="' + esc(t('更换头像')) + '" title="' + esc(t('更换头像')) + '">' + avatarInner(state.account, initial) + '</button>' +
             '<div class="user-meta"><div class="user-name">' + esc(nick) + '</div><div class="user-email">' + esc(state.account.email) + '</div></div>' +
+            '<button type="button" class="link-btn profile-edit" data-set="avatar">' + esc(t('更换头像')) + '</button>' +
           '</div>' +
-          '<div class="settings-section">账户</div>' +
+          '<div class="settings-section">' + esc(t('账户')) + '</div>' +
           '<div class="settings-group">' +
-            '<button type="button" class="srow" data-set="account">' + ICON.person + '<span class="slabel">账号管理</span>' + ICON.chev + '</button>' +
-            '<button type="button" class="srow" data-set="sync">' + ICON.sync + '<span class="slabel">云端同步</span><span class="sval">已开启</span></button>' +
+            '<button type="button" class="srow" data-set="account">' + ICON.person + '<span class="slabel">' + esc(t('账号管理')) + '</span>' + ICON.chev + '</button>' +
+            '<button type="button" class="srow" data-set="avatar">' + ICON.image + '<span class="slabel">' + esc(t('QQ 头像')) + '</span><span class="sval">' + esc(state.account.qq || t('默认头像')) + '</span>' + ICON.chev + '</button>' +
+            '<button type="button" class="srow" data-set="data">' + ICON.storage + '<span class="slabel">' + esc(t('数据管理')) + '</span>' + ICON.chev + '</button>' +
+            '<button type="button" class="srow" data-set="sync">' + ICON.sync + '<span class="slabel">' + esc(t('云端同步')) + '</span>' + ICON.chev + '</button>' +
           '</div>' +
-          '<div class="settings-section">应用</div>' +
+          '<div class="settings-section">' + esc(t('应用')) + '</div>' +
           '<div class="settings-group">' +
-            '<button type="button" class="srow" data-set="theme">' + ICON.contrast + '<span class="slabel">外观</span><span class="sval">' + themeLabel(theme) + '</span>' + ICON.chev + '</button>' +
-            '<button type="button" class="srow" data-set="font">' + ICON.text + '<span class="slabel">字体大小</span><span class="sval">' + fontLabel(font) + '</span>' + ICON.chev + '</button>' +
-            '<button type="button" class="srow" data-set="api">' + ICON.key + '<span class="slabel">模型服务</span><span class="sval">' + esc(apiBase ? (apiHost || '已配置') : '未配置') + '</span>' + ICON.chev + '</button>' +
+            '<button type="button" class="srow" data-set="language">' + ICON.globe + '<span class="slabel">' + esc(t('语言')) + '</span><span class="sval">' + esc(langLabel) + '</span>' + ICON.chev + '</button>' +
+            '<button type="button" class="srow" data-set="theme">' + ICON.contrast + '<span class="slabel">' + esc(t('外观')) + '</span><span class="sval">' + esc(themeLabel(theme)) + '</span>' + ICON.chev + '</button>' +
+            '<button type="button" class="srow" data-set="font">' + ICON.text + '<span class="slabel">' + esc(t('字体大小')) + '</span><span class="sval">' + esc(fontSizeLabel()) + '</span>' + ICON.chev + '</button>' +
           '</div>' +
-          '<div class="settings-section">关于</div>' +
+          '<div class="settings-section">' + esc(t('关于')) + '</div>' +
           '<div class="settings-group">' +
-            '<button type="button" class="srow" data-set="about">' + ICON.info + '<span class="slabel">关于 AbyssSeek</span><span class="sval">' + APP_VERSION + ' 网页版</span>' + ICON.chev + '</button>' +
-            '<a class="srow" href="terms.html" target="_blank" rel="noopener">' + ICON.file + '<span class="slabel">服务协议</span>' + ICON.chev + '</a>' +
-            '<a class="srow" href="privacy.html" target="_blank" rel="noopener">' + ICON.file + '<span class="slabel">隐私政策</span>' + ICON.chev + '</a>' +
-            '<a class="srow" href="help.html" target="_blank" rel="noopener">' + ICON.help + '<span class="slabel">帮助与反馈</span>' + ICON.chev + '</a>' +
+            '<button type="button" class="srow" data-set="about">' + ICON.info + '<span class="slabel">' + esc(t('关于')) + ' AbyssSeek</span><span class="sval">' + APP_VERSION + ' ' + esc(t('网页版')) + '</span>' + ICON.chev + '</button>' +
+            '<button type="button" class="srow" data-set="update">' + ICON.update + '<span class="slabel">' + esc(t('检查更新')) + '</span><span class="sval">' + APP_VERSION + '</span>' + ICON.chev + '</button>' +
+            '<a class="srow" href="terms.html" target="_blank" rel="noopener">' + ICON.file + '<span class="slabel">' + esc(t('服务协议')) + '</span>' + ICON.chev + '</a>' +
+            '<a class="srow" href="privacy.html" target="_blank" rel="noopener">' + ICON.file + '<span class="slabel">' + esc(t('隐私政策')) + '</span>' + ICON.chev + '</a>' +
+            '<a class="srow" href="help.html" target="_blank" rel="noopener">' + ICON.help + '<span class="slabel">' + esc(t('帮助与反馈')) + '</span>' + ICON.chev + '</a>' +
           '</div>' +
           '<div class="settings-group" style="margin-top:18px">' +
-            '<button type="button" class="srow danger" data-set="logout">' + ICON.logout + '<span class="slabel">退出登录</span></button>' +
+            '<button type="button" class="srow danger" data-set="logout">' + ICON.logout + '<span class="slabel">' + esc(t('退出登录')) + '</span></button>' +
           '</div>' +
           '<div style="text-align:center;color:var(--faint);font-size:11.5px;line-height:1.85;padding:22px 0 8px">' +
-            '模型名称：' + esc((state.api && state.api.model) || 'abyssseek-chat') + '<br>AbyssSeek · 渊索团队<br>内容由 AI 生成，请仔细甄别<br>© 2026 AbyssSeek' +
+            esc(t('AbyssSeek · 渊索团队')) + '<br>' + esc(t('内容由 AI 生成，请仔细甄别')) + '<br>© 2026 AbyssSeek' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -1718,53 +1933,166 @@
       b.addEventListener('click', function () {
         var which = b.dataset.set;
         if (which === 'account') { closeModal(); openAccountDialog(); }
+        else if (which === 'avatar') { closeModal(); openAvatarDialog(); }
+        else if (which === 'data') { closeModal(); openDataDialog(); }
         else if (which === 'sync') syncNow();
+        else if (which === 'language') openLanguageDialog();
         else if (which === 'theme') openThemeDialog();
         else if (which === 'font') openFontDialog();
-        else if (which === 'api') { closeModal(); openApiConfig(); }
         else if (which === 'about') { closeModal(); openAboutDialog(); }
+        else if (which === 'update') { toast(t('当前已是最新版本')); }
         else if (which === 'logout') { closeModal(); logoutFlow(); }
       });
     });
   }
   async function syncNow() {
     closeModal();
-    toast('正在同步云端对话…');
+    toast(t('同步中…'));
     try {
-      await pullCloudChats();
-      await syncCloudChats();
-      toast('云端对话已同步');
-    } catch (e) { toast('同步失败：' + (e.message || '网络错误')); }
+      await pullCloudChats(true);
+      await syncCloudChats(true);
+      toast(t('已同步云端对话'));
+    } catch (e) { toast(t('同步失败：') + ((e && e.message) || t('网络错误'))); }
+  }
+  function openLanguageDialog() {
+    var cur = langPref();
+    closeModal();
+    var opts = [{ label: t('系统'), value: 'system' }];
+    for (var i = 0; i < I18N.codes.length; i++) {
+      opts.push({ label: I18N.names[i], value: I18N.codes[i] });
+    }
+    choiceDialog({
+      title: t('语言'), icon: 'globe',
+      options: opts,
+      current: cur,
+      onConfirm: function (val) {
+        localStorage.setItem(LS.lang, val || 'system');
+        applyI18n();
+        toast(t('设置已保存'));
+        openSettings();
+      }
+    });
   }
   function openThemeDialog() {
     var cur = localStorage.getItem(LS.theme) || 'system';
     closeModal();
     choiceDialog({
-      title: '外观', icon: 'contrast',
-      options: [{ label: '系统', value: 'system' }, { label: '浅色', value: 'light' }, { label: '深色', value: 'dark' }],
+      title: t('外观'), icon: 'contrast',
+      options: [{ label: t('系统'), value: 'system' }, { label: t('浅色'), value: 'light' }, { label: t('深色'), value: 'dark' }],
       current: cur,
       onConfirm: function (val) {
         localStorage.setItem(LS.theme, val);
         applyTheme(val);
-        toast('外观已切换为「' + themeLabel(val) + '」');
+        toast(t('设置已保存'));
         openSettings();
       }
     });
   }
   function openFontDialog() {
-    var cur = localStorage.getItem(LS.font) || '15';
     closeModal();
-    choiceDialog({
-      title: '字体大小', icon: 'text',
-      options: [{ label: '小', value: '13.5' }, { label: '标准', value: '15' }, { label: '大', value: '17' }, { label: '特大', value: '19' }],
-      current: cur,
-      onConfirm: function (val) {
-        localStorage.setItem(LS.font, val);
-        applyFont(val);
-        if (!state.sending) renderChatArea();
-        toast('字体大小已设置为「' + fontLabel(val) + '」');
-        openSettings();
-      }
+    var origFollow = fontFollow();
+    var origScale = fontScale();
+    var dFollow = origFollow;
+    var dScale = origScale;
+    openModal(
+      '<div class="modal-card font-card rel">' +
+        '<div class="modal-title">' + esc(t('字体大小')) + '</div>' +
+        '<div class="modal-body">' +
+          '<div class="font-preview" id="fontPreviewBox"><div class="font-preview-title">' + esc(t('预览文字大小')) + '</div>' +
+            '<div class="font-preview-text">' + esc(t('等待开发者把模型开发出来后，接上之后进行使用，请敬请期待')) + '</div>' +
+            '<div class="font-preview-sub">' + esc(t('你可以拖动滑块来调整字体大小。')) + '</div></div>' +
+          '<label class="font-follow-row"><input type="checkbox" id="fontFollowChk"' + (dFollow ? ' checked' : '') + '><span>' + esc(t('跟随系统')) + '</span></label>' +
+          '<div id="fontSliderWrap" class="font-slider-wrap' + (dFollow ? ' disabled' : '') + '">' +
+            '<div class="font-slider-head"><span class="font-size-name" id="fontSizeName">' + esc(t('标准')) + '</span><span id="fontSizePct">' + Math.round(effectiveScale(dFollow, dScale) * 100) + '%</span></div>' +
+            '<input type="range" id="fontSlider" min="0.8" max="1.4" step="0.05" value="' + dScale + '"' + (dFollow ? ' disabled' : '') + '>' +
+            '<div class="font-ticks"><span>80%</span><span>100%</span><span>120%</span><span>140%</span></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="plain" data-act="cancel">' + esc(t('取消')) + '</button>' +
+          '<button type="button" data-act="save">' + esc(t('确认')) + '</button>' +
+        '</div>' +
+      '</div>'
+    );
+    var chk = $('#fontFollowChk');
+    var slider = $('#fontSlider');
+    var wrap = $('#fontSliderWrap');
+    var nameEl = $('#fontSizeName');
+    var pctEl = $('#fontSizePct');
+    var previewBox = $('#fontPreviewBox');
+    function refreshFontUi() {
+      if (chk) chk.checked = dFollow;
+      if (slider) slider.disabled = dFollow;
+      if (wrap) wrap.classList.toggle('disabled', dFollow);
+      if (nameEl) nameEl.textContent = dFollow ? t('跟随系统') : (Math.abs(dScale - 1) < 0.001 ? t('标准') : t('字体大小'));
+      if (pctEl) pctEl.textContent = Math.round(effectiveScale(dFollow, dScale) * 100) + '%';
+      applyFont(dFollow, dScale);
+      if (previewBox) previewBox.style.fontSize = (15 * effectiveScale(dFollow, dScale)).toFixed(1) + 'px';
+    }
+    chk.addEventListener('change', function () {
+      dFollow = chk.checked;
+      refreshFontUi();
+    });
+    slider.addEventListener('input', function () {
+      dFollow = false;
+      dScale = Math.min(1.4, Math.max(0.8, Number(slider.value) || 1));
+      refreshFontUi();
+    });
+    refreshFontUi();
+    $('[data-act="cancel"]').addEventListener('click', function () {
+      applyFont(origFollow, origScale);
+      closeModal();
+      openSettings();
+    });
+    $('[data-act="save"]').addEventListener('click', function () {
+      setFontPrefs(dFollow, dScale);
+      applyFont(dFollow, dScale);
+      if (!state.sending) renderChatArea();
+      closeModal();
+      toast(t('设置已保存'));
+      openSettings();
+    });
+  }
+  function openDataDialog() {
+    if (!state.account) return;
+    var convCount = state.chatData.convs.length;
+    var msgCount = 0;
+    state.chatData.convs.forEach(function (c) { msgCount += (c.msgs || []).length; });
+    openModal(
+      '<div class="modal-card rel">' +
+        '<button type="button" class="modal-close-x" data-close-modal aria-label="' + esc(t('关闭')) + '">×</button>' +
+        '<div class="modal-title">' + esc(t('数据管理')) + '</div>' +
+        '<div class="modal-body">' +
+          '<div class="account-row"><span>' + esc(t('历史对话')) + '</span><span>' + convCount + '</span></div>' +
+          '<div class="account-row"><span>' + esc(t('发消息')) + '</span><span>' + msgCount + '</span></div>' +
+          '<p style="margin-top:14px;color:var(--faint);font-size:12.5px">' + esc(t('与手机 App 共用同一个账号和云端对话')) + '。</p>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="plain danger" data-act="clear-all">' + esc(t('删除所有历史对话')) + '</button>' +
+          '<button type="button" data-close-modal>' + esc(t('关闭')) + '</button>' +
+        '</div>' +
+      '</div>'
+    );
+    $('[data-act="clear-all"]').addEventListener('click', function () {
+      closeModal();
+      confirmDialog({
+        title: t('删除所有历史对话'),
+        bodyHtml: '<p style="text-align:center">' + esc(t('删除后，所有对话都将被清空且无法找回')) + '</p>',
+        cancelText: t('取消'),
+        okText: t('删除'),
+        danger: true,
+        onOk: function () {
+          var now = Date.now();
+          state.chatData.convs.forEach(function (c) { state.chatData.deleted.push({ id: c.id, at: now }); });
+          state.chatData.convs = [];
+          state.currentId = null;
+          saveLocalChats();
+          renderConvList();
+          renderChatArea();
+          scheduleSync(100);
+          toast(t('删除成功'));
+        }
+      });
     });
   }
   function openAccountDialog() {
@@ -1772,30 +2100,70 @@
     var s = state.account;
     var st = s.status || 'active';
     var statusHtml = st === 'pending_delete'
-      ? '<span class="status-warn">注销申请中</span>'
-      : (st === 'cancelled' ? '<span class="status-bad">已注销</span>' : '<span class="status-good">正常</span>');
-    var when = s.loginAt ? new Date(s.loginAt).toLocaleString('zh-CN', { hour12: false }) : '—';
-    var method = s.method === 'qr' ? '手机 App 扫码登录' : '邮箱 + 密码登录';
-    var cancelRow = st === 'pending_delete' && s.cancelAt > 0
-      ? '<div class="account-row"><span>注销生效时间</span><span class="status-warn">' + esc(new Date(s.cancelAt).toLocaleString('zh-CN', { hour12: false })) + '</span></div>'
-      : '';
+      ? '<span class="status-warn">' + esc(t('账号注销申请中，将于 ') + (s.cancelAt > 0 ? formatDate(s.cancelAt) : '')) + '</span>'
+      : (st === 'cancelled' ? '<span class="status-bad">' + esc(t('该账号已注销，无法登录')) + '</span>' : '<span class="status-good">' + esc(t('正常')) + '</span>');
+    var when = s.loginAt ? formatDate(s.loginAt) : '—';
+    var method = s.method === 'qr' ? t('手机 App 扫码登录') : t('邮箱 + 密码登录');
     openModal(
       '<div class="modal-card rel">' +
-        '<button type="button" class="modal-close-x" data-close-modal aria-label="关闭">×</button>' +
-        '<div class="modal-title">账号管理</div>' +
+        '<button type="button" class="modal-close-x" data-close-modal aria-label="' + esc(t('关闭')) + '">×</button>' +
+        '<div class="modal-title">' + esc(t('账号管理')) + '</div>' +
         '<div class="modal-body">' +
-          '<div class="account-row"><span>邮箱</span><span>' + esc(s.email) + '</span></div>' +
-          '<div class="account-row"><span>昵称</span><span>' + esc(s.nickname || nicknameFromEmail(s.email)) + '</span></div>' +
-          '<div class="account-row"><span>账号状态</span>' + statusHtml + '</div>' +
-          cancelRow +
-          '<div class="account-row"><span>本次登录方式</span><span>' + method + '</span></div>' +
-          '<div class="account-row"><span>登录时间</span><span>' + esc(when) + '</span></div>' +
-          '<p style="font-size:12px;color:var(--faint);margin-top:14px">网页版与手机 App 共用同一个 AbyssSeek 账号。修改昵称、更换头像、注销账号或取消注销，请在手机 App → 设置 → 账号管理中操作。</p>' +
+          '<div class="account-row"><span>' + esc(t('邮箱')) + '</span><span>' + esc(s.email) + '</span></div>' +
+          '<div class="account-row"><span>' + esc(t('昵称')) + '</span><span>' + esc(s.nickname || nicknameFromEmail(s.email)) +
+            ' <button type="button" class="inline-edit-btn" data-act="edit-nick">' + esc(t('修改')) + '</button></span></div>' +
+          '<div class="account-row"><span>' + esc(t('账号状态')) + '</span>' + statusHtml + '</div>' +
+          '<div class="account-row"><span>' + esc(t('本次登录方式')) + '</span><span>' + esc(method) + '</span></div>' +
+          '<div class="account-row"><span>' + esc(t('登录时间')) + '</span><span>' + esc(when) + '</span></div>' +
+          '<p style="font-size:12px;color:var(--faint);margin-top:14px">' + esc(t('可使用手机 App 账号登录，也可以用手机 App「设置 → 扫一扫」扫码登录')) + '</p>' +
         '</div>' +
-        '<div class="modal-actions"><button type="button" data-close-modal>关闭</button><button type="button" class="danger" data-act="logout">退出登录</button></div>' +
+        '<div class="modal-actions"><button type="button" data-close-modal>' + esc(t('关闭')) + '</button><button type="button" class="danger" data-act="logout">' + esc(t('退出登录')) + '</button></div>' +
       '</div>'
     );
     $('[data-act="logout"]').addEventListener('click', function () { closeModal(); logoutFlow(); });
+    $('[data-act="edit-nick"]').addEventListener('click', function () { closeModal(); openNicknameDialog(); });
+  }
+  function openNicknameDialog() {
+    if (!state.account) return;
+    var cur = state.account.nickname || nicknameFromEmail(state.account.email);
+    openModal(
+      '<div class="modal-card rel">' +
+        '<div class="modal-title">' + esc(t('昵称')) + '</div>' +
+        '<div class="modal-body">' +
+          '<div class="config-field"><span class="field-label">' + esc(t('昵称')) + '</span>' +
+            '<input id="nickInput" class="field" type="text" maxlength="24" value="' + esc(cur) + '"></div>' +
+          '<div id="nickError" class="form-error" role="alert"></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="plain" data-close-modal>' + esc(t('取消')) + '</button>' +
+          '<button type="button" data-act="save-nick">' + esc(t('保存')) + '</button>' +
+        '</div>' +
+      '</div>',
+      { dismissible: true }
+    );
+    var btn = $('[data-act="save-nick"]');
+    btn.addEventListener('click', async function () {
+      var val = ($('#nickInput').value || '').trim();
+      var err = $('#nickError');
+      if (!val) { err.textContent = t('昵称'); return; }
+      btn.disabled = true;
+      err.textContent = '';
+      var email = state.account.email;
+      try {
+        await updateAccountAndProfile(email, { nickname: val }, { nickname: val }, 'update nickname ' + email);
+        if (!state.account || state.account.email !== email) return;
+        state.account.nickname = val;
+        saveSessionLocal();
+        updateSidebarUser();
+        closeModal();
+        toast(t('设置已保存'));
+        openAccountDialog();
+      } catch (e) {
+        err.textContent = t('云端服务连接失败：') + ((e && e.message) || t('网络错误'));
+        btn.disabled = false;
+      }
+    });
+    setTimeout(function () { var i = $('#nickInput'); if (i) { i.focus(); i.select(); } }, 80);
   }
   function openAboutDialog() {
     openModal(
@@ -1803,13 +2171,13 @@
         '<div class="modal-body">' +
           '<div class="about-center">' +
             '<img src="assets/logo.png" alt="AbyssSeek">' +
-            '<h3>AbyssSeek 网页版</h3>' +
-            '<p>版本 ' + APP_VERSION + ' · 渊索团队</p>' +
-            '<p style="margin-top:10px">与手机 App 共用账号、扫码登录授权与云端对话记录。<br>模型对话由您自己配置的 OpenAI 兼容接口提供。</p>' +
-            '<p style="margin-top:10px;color:var(--faint)">探索未至之境</p>' +
+            '<h3>AbyssSeek ' + esc(t('网页版')) + '</h3>' +
+            '<p>' + esc(t('版本信息')) + ' ' + APP_VERSION + ' · ' + esc(t('AbyssSeek · 渊索团队')) + '</p>' +
+            '<p style="margin-top:10px">' + esc(t('与手机 App 共用同一个账号和云端对话')) + '。<br>' + esc(t('等待开发者把模型开发出来后，接上之后进行使用，请敬请期待')) + '</p>' +
+            '<p style="margin-top:10px;color:var(--faint)">' + esc(t('探索未至之境')) + '</p>' +
           '</div>' +
         '</div>' +
-        '<div class="modal-actions"><button type="button" style="border-left:none" data-close-modal>确定</button></div>' +
+        '<div class="modal-actions"><button type="button" style="border-left:none" data-close-modal>' + esc(t('确定')) + '</button></div>' +
       '</div>'
     );
   }
@@ -1833,12 +2201,8 @@
       if (item) openConv(item.dataset.conv);
     });
 
-    $('#thinkChip').addEventListener('click', function () {
-      this.classList.toggle('active');
-    });
-    $('#searchChip').addEventListener('click', function () {
-      this.classList.toggle('active');
-    });
+    $('#thinkChip').addEventListener('click', function () { this.classList.toggle('active'); });
+    $('#searchChip').addEventListener('click', function () { this.classList.toggle('active'); });
     $('#inputBox').addEventListener('input', function () {
       autoGrowInput();
       updateComposerState();
@@ -1852,8 +2216,7 @@
     $('#sendBtn').addEventListener('click', handleSend);
     $$('.suggest-grid button').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (state.sending) return;
-        $('#inputBox').value = b.dataset.suggest || '';
+        $('#inputBox').value = (b.textContent || '').trim();
         autoGrowInput();
         updateComposerState();
         $('#inputBox').focus();
@@ -1864,7 +2227,11 @@
     $('#fileInput').addEventListener('change', function () {
       var f = this.files && this.files[0];
       if (!f) return;
-      if (f.size > 12 * 1024 * 1024) { toast('图片过大，请选择 12MB 以内的图片'); this.value = ''; return; }
+      if (f.size > 12 * 1024 * 1024) {
+        toast(t('单个文件大小超过限制（{size}MB），请调整后重试').replace('{size}', '12'));
+        this.value = '';
+        return;
+      }
       var self = this;
       compressImageFile(f).then(function (dataUrl) {
         state.pendingImage = dataUrl;
@@ -1872,7 +2239,7 @@
         $('#imgPreview').classList.remove('hidden');
         updateComposerState();
       }).catch(function (err) {
-        toast(err.message || '图片处理失败');
+        toast(err.message || t('图片加载失败'));
         self.value = '';
       });
     });
@@ -1883,14 +2250,14 @@
       if (copyCode) {
         var pre = copyCode.closest('pre.code');
         var code = pre ? $('code', pre) : null;
-        if (code) copyText(code.textContent || '', '代码已复制');
+        if (code) copyText(code.textContent || '', t('已复制'));
         return;
       }
       var copyMsg = e.target.closest('[data-copy-msg]');
       if (copyMsg) {
         var conv = currentConv();
         var idx = Number(copyMsg.dataset.copyMsg);
-        if (conv && conv.msgs[idx]) copyText(conv.msgs[idx].text || '', '已复制');
+        if (conv && conv.msgs[idx]) copyText(conv.msgs[idx].text || '', t('已复制'));
         return;
       }
       var regen = e.target.closest('[data-regen-msg]');
@@ -1903,11 +2270,10 @@
         else like.classList.add('liked');
       }
     });
-    $('#chatScroll').addEventListener('scroll', function () { /* 保留滚动位置，由用户控制 */ });
   }
   function copyText(text, okMsg) {
     if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).then(function () { toast(okMsg || '已复制'); }, fallback);
+      navigator.clipboard.writeText(text).then(function () { toast(okMsg || t('已复制')); }, fallback);
     } else fallback();
     function fallback() {
       try {
@@ -1917,8 +2283,8 @@
         document.body.appendChild(ta); ta.select();
         document.execCommand('copy');
         document.body.removeChild(ta);
-        toast(okMsg || '已复制');
-      } catch (e) { toast('复制失败'); }
+        toast(okMsg || t('已复制'));
+      } catch (e) { toast(t('复制失败，请长按或选中文本后复制')); }
     }
   }
 
@@ -1933,28 +2299,25 @@
         startQrLogin(m[1], m[2]);
       }
     });
-    window.addEventListener('beforeunload', function () {
-      if (state.qr && state.qr.doc && state.qr.doc.status !== 'approved') {
-        // 页面关闭时不阻塞；会话将在 2 分钟后过期
-      }
-    });
   }
 
   async function init() {
     await ensureSealedScript();
     await unsealCloudConfig();
+    initFontPrefs();
     applyTheme(localStorage.getItem(LS.theme) || 'system');
-    applyFont(localStorage.getItem(LS.font) || '15');
+    applyFont();
+    applyI18n();
     bindWelcome();
     bindAppEvents();
     bindGlobalEvents();
 
     // Keep conversations in step with the phone while the page stays open.
     setInterval(function () {
-      if (state.account && !state.sending && document.visibilityState !== 'hidden') pullCloudChats();
+      if (state.account && document.visibilityState !== 'hidden') pullCloudChats();
     }, 15000);
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && state.account && !state.sending && cloudReady()) pullCloudChats();
+      if (!document.hidden && state.account && cloudReady()) pullCloudChats();
     });
 
     if (!cloudReady()) {

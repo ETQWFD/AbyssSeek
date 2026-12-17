@@ -485,3 +485,39 @@ html[data-theme="light"] .modal-body .field{background:var(--bg)}
 @media (prefers-reduced-motion: reduce){
   *{animation-duration:.001ms !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
 }
+/* ---------- 1.2.0: avatar, font slider, RTL ---------- */
+.avatar{position:relative;overflow:hidden}
+.avatar .avatar-fallback{display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%}
+.avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;z-index:1;display:block}
+.avatar-btn{padding:0;border:none;cursor:pointer;font:inherit;color:#fff}
+.avatar-btn:hover{filter:brightness(1.06)}
+.profile-edit{margin-left:auto;flex:none;font-size:12px;color:var(--accent)}
+.settings-profile .user-meta{flex:1;min-width:0}
+.avatar-edit-wrap{display:flex;justify-content:center;padding:6px 0 8px}
+.avatar-lg{width:78px;height:78px;font-size:30px;border-radius:50%;box-shadow:0 0 0 3px var(--card-2)}
+.avatar-desc{text-align:center;font-size:12.5px;color:var(--dim);margin:0 0 12px !important}
+.inline-edit-btn{font-size:12px;color:var(--accent);padding:2px 5px;border-radius:6px}
+.inline-edit-btn:hover{background:var(--accent-soft)}
+.choice-card{max-height:86vh;display:flex;flex-direction:column}
+.choice-card .choice-list{max-height:min(60vh,430px)}
+.font-card{width:min(420px,100%)}
+.font-preview{background:var(--bg-2);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:14px}
+html[data-theme="light"] .font-preview{background:var(--bg)}
+.font-preview-title{font-size:12.5px;color:var(--dim)}
+.font-preview-text{font-size:var(--chat-font,15px);line-height:1.6;margin:8px 0 6px;color:var(--text);word-break:break-word}
+.font-preview-sub{font-size:11.5px;color:var(--faint);line-height:1.55}
+.font-follow-row{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text);padding:8px 2px;cursor:pointer}
+.font-follow-row input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:18px;height:18px;border-radius:5px;border:1.6px solid #6b6b78;background:transparent;position:relative;cursor:pointer;flex:0 0 auto;transition:background .16s ease,border-color .16s ease}
+.font-follow-row input[type="checkbox"]:hover{border-color:var(--accent)}
+.font-follow-row input[type="checkbox"]:checked{background:var(--accent);border-color:var(--accent)}
+.font-follow-row input[type="checkbox"]::after{content:"";position:absolute;left:5px;top:1.5px;width:4.5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) scale(0);transform-origin:center;transition:transform .14s ease}
+.font-follow-row input[type="checkbox"]:checked::after{transform:rotate(45deg) scale(1)}
+.font-slider-wrap{padding:6px 2px 2px;transition:opacity .15s ease}
+.font-slider-wrap.disabled{opacity:.42;pointer-events:none}
+.font-slider-head{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--dim);margin-bottom:6px}
+.font-slider-head .font-size-name{color:var(--text);font-weight:600}
+.font-slider-wrap input[type="range"]{width:100%;accent-color:var(--accent);height:28px;cursor:pointer}
+.font-ticks{display:flex;justify-content:space-between;font-size:10.5px;color:var(--faint);margin-top:2px}
+html[dir="rtl"] .srow{text-align:right}
+html[dir="rtl"] .account-row span:last-child{text-align:left}
+html[dir="rtl"] .profile-edit{margin-left:0;margin-right:auto}
