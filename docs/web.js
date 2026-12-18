@@ -16,7 +16,7 @@
   var CLOUD_PASS = 'AbyssSeek-WebVault-v1|YuanSuo|2026';
   var CFG = { owner: 'ETQWFD', repo: 'AbyssSeek-Cloud', branch: 'main', token: '' };
   var QR_TTL = 120000;
-  var APP_VERSION = '1.3.1';
+  var APP_VERSION = '1.3.2';
   var GH_OWNER = 'ETQWFD', GH_REPO = 'AbyssSeek', GH_WORKFLOW = 'gh-login.yml';
   var FALLBACK_CODES = ['zh-CN','zh-Hant','en-US','ja','ko','es','fr','de','it','pt-BR','ru','uk','pl','nl','tr','ar','fa','he','hi','bn','th','vi','id','ms','az','ka'];
   var FALLBACK_NAMES = ['中文(简体中文)','中文(繁體中文)','English','日本語','한국어','español','français','Deutsch','italiano','português (Brasil)','русский','українська','polski','Nederlands','Türkçe','العربية','فارسی','עברית','हिन्दी','বাংলা','ไทย','Tiếng Việt','Indonesia','Melayu','azərbaycan','ქართული'];
@@ -41,7 +41,10 @@
     modalDismissible: false,
     modalReturn: false,
     avatarDataUrl: '',
-    loginBusy: false
+    loginBusy: false,
+    lastSessionCheckAt: 0,
+    sessionTouchAt: 0,
+    twoFactorEnabled: false
   };
 
   /* ================================================================
@@ -192,7 +195,7 @@
         if (tries >= 8) { resolve(); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'cloud-web.js?v=1301&retry=' + tries + '-' + Date.now();
+        s.src = 'cloud-web.js?v=1302&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () {
           if (window.__AS_CLOUD_SEALED__) resolve();
@@ -225,7 +228,7 @@
         if (tries >= 8) { resolve(false); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'web/i18n.js?v=1301&retry=' + tries + '-' + Date.now();
+        s.src = 'web/i18n.js?v=1302&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () { if (!done()) setTimeout(attempt, 400); };
         s.onerror = function () {
@@ -269,7 +272,7 @@
         var n = Number(img.getAttribute('data-logo-retry') || '0');
         if (n >= 3) return;
         img.setAttribute('data-logo-retry', String(n + 1));
-        setTimeout(function () { img.src = 'assets/logo.png?v=1301&r=' + Date.now(); }, 650 * (n + 1));
+        setTimeout(function () { img.src = 'assets/logo.png?v=1302&r=' + Date.now(); }, 650 * (n + 1));
       });
     });
   }
@@ -335,6 +338,35 @@
     if (contentB64) text = utf8B64Decode(contentB64);
     return { text: text, sha: o.sha || '', contentB64: contentB64, obj: null };
   }
+  async function cloudList(path) {
+    if (!cloudReady()) throw new CloudError('云端服务未配置，请检查 cloud-web.js', 0, 0);
+    var url = 'https://api.github.com/repos/' + encodeURIComponent(CFG.owner) + '/' +
+      encodeURIComponent(CFG.repo) + '/contents/' + encodePath(path) +
+      '?ref=' + encodeURIComponent(CFG.branch || 'main') + '&_=' + Date.now();
+    var res;
+    try {
+      res = await fetch(url, {
+        method: 'GET', cache: 'no-store',
+        headers: {
+          'Authorization': 'Bearer ' + CFG.token,
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28'
+        }
+      });
+    } catch (e) {
+      throw new CloudError(t('网络请求失败：') + (e && e.message ? e.message : '无法连接'), 0, 0);
+    }
+    if (res.status === 404) return [];
+    var body = await res.text();
+    if (!res.ok) {
+      var msg = 'HTTP ' + res.status;
+      try { var j = JSON.parse(body); if (j.message) msg = j.message; } catch (ignored) {}
+      throw new CloudError(msg, res.status, res.status);
+    }
+    var arr = JSON.parse(body);
+    return Array.isArray(arr) ? arr : [];
+  }
+
   async function cloudPutB64(path, b64content, message, sha) {
     if (!cloudReady()) throw new CloudError('云端服务未配置，请检查 cloud-web.js', 0, 0);
     var url = 'https://api.github.com/repos/' + encodeURIComponent(CFG.owner) + '/' +
@@ -462,6 +494,75 @@
     }, key, 256);
     return hex(new Uint8Array(bits));
   }
+  /* ---------- TOTP (RFC 6238, HMAC-SHA1, 30s, 6 digits) + Base32 ---------- */
+  var B32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  function base32Encode(bytes) {
+    var bits = 0, value = 0, out = '';
+    for (var i = 0; i < bytes.length; i++) {
+      value = (value << 8) | (bytes[i] & 0xff);
+      bits += 8;
+      while (bits >= 5) {
+        out += B32_ALPHABET.charAt((value >>> (bits - 5)) & 31);
+        bits -= 5;
+      }
+    }
+    if (bits > 0) out += B32_ALPHABET.charAt((value << (5 - bits)) & 31);
+    return out;
+  }
+  function base32Decode(str) {
+    var clean = String(str || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
+    var out = new Uint8Array(Math.floor(clean.length * 5 / 8));
+    var bits = 0, value = 0, idx = 0;
+    for (var i = 0; i < clean.length; i++) {
+      var v = B32_ALPHABET.indexOf(clean.charAt(i));
+      if (v < 0) continue;
+      value = (value << 5) | v;
+      bits += 5;
+      if (bits >= 8) {
+        out[idx++] = (value >>> (bits - 8)) & 0xff;
+        bits -= 8;
+      }
+    }
+    return out;
+  }
+  function generateTotpSecret() {
+    var b = new Uint8Array(20);
+    crypto.getRandomValues(b);
+    return base32Encode(b);
+  }
+  async function totpCodeForCounter(secret, counter) {
+    var key = base32Decode(secret);
+    if (!key.length || !crypto.subtle) return '';
+    var k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+    var buf = new ArrayBuffer(8);
+    var view = new DataView(buf);
+    view.setUint32(0, Math.floor(counter / 4294967296));
+    view.setUint32(4, counter >>> 0);
+    var sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, buf));
+    var off = sig[sig.length - 1] & 0x0f;
+    var bin = ((sig[off] & 0x7f) << 24) | ((sig[off + 1] & 0xff) << 16) |
+      ((sig[off + 2] & 0xff) << 8) | (sig[off + 3] & 0xff);
+    return String(bin % 1000000).padStart(6, '0');
+  }
+  function constantTimeEqual(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+  }
+  async function verifyTotp(secret, code) {
+    var clean = String(code || '').replace(/[^0-9]/g, '');
+    if (clean.length !== 6 || !secret) return false;
+    var counter = Math.floor(Date.now() / 30000);
+    for (var i = -1; i <= 1; i++) {
+      try {
+        var expect = await totpCodeForCounter(secret, counter + i);
+        if (constantTimeEqual(expect, clean)) return true;
+      } catch (e) {}
+    }
+    return false;
+  }
+
   function normalizeEmail(s) { return String(s || '').trim().toLowerCase(); }
   function validEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
   function nicknameFromEmail(e) { return String(e || '').split('@')[0] || '用户'; }
@@ -500,6 +601,156 @@
   function saveSessionLocal() {
     if (!state.account) return;
     try { localStorage.setItem(LS.session, JSON.stringify(state.account)); } catch (e) {}
+  }
+
+  /* ================================================================
+   *  登录会话：设备记录、远程退出校验
+   * ================================================================ */
+  async function registerWebSession(session, hints) {
+    if (!session || !session.email || !cloudReady()) return session;
+    var email = normalizeEmail(session.email);
+    var candidate = session.sid || ('w_' + randomHex(16));
+    var geo = (hints && hints.geo) || null;
+    if (!geo || !geo.ip) geo = await fetchGeoInfo();
+    var dev = (hints && hints.dev) || detectWebDevice();
+    var now = Date.now();
+    var doc = {
+      id: candidate,
+      sid: candidate,
+      email: email,
+      kind: 'web',
+      client: 'web',
+      platform: dev.platform,
+      deviceName: dev.deviceName,
+      deviceModel: '',
+      browser: dev.browser,
+      appName: 'AbyssSeek 网页版',
+      os: dev.os,
+      ip: geo.ip || '',
+      region: geo.region || geo.location || '',
+      location: geo.location || geo.region || '',
+      ua: dev.ua || navigator.userAgent,
+      createdAt: now,
+      lastSeen: now,
+      status: 'active',
+      revoked: false,
+      revokedAt: 0,
+      revokedBy: ''
+    };
+    var path = 'users/' + email + '/sessions/' + candidate + '.json';
+    for (var attempt = 0; attempt < 4; attempt++) {
+      try {
+        var existing = null;
+        if (attempt > 0) {
+          try { existing = await cloudGet(path); } catch (ignored) { existing = null; }
+        }
+        await cloudPut(path, JSON.stringify(doc, null, 2) + '\n', 'create web session ' + candidate,
+          existing ? existing.sha : null);
+        session.sid = candidate;
+        session.createdAt = now;
+        state.sessionTouchAt = now;
+        return session;
+      } catch (e) {
+        if (e && (e.status === 409 || e.status === 422)) { await sleep(260 * (attempt + 1)); continue; }
+        break;
+      }
+    }
+    return session;
+  }
+  async function touchWebSession(force) {
+    var acc = state.account;
+    if (!acc || !acc.sid || !cloudReady()) return;
+    var now = Date.now();
+    if (!force && now - (state.sessionTouchAt || 0) < 5 * 60 * 1000) return;
+    state.sessionTouchAt = now;
+    var email = normalizeEmail(acc.email);
+    var sid = acc.sid;
+    try {
+      await cloudUpdateJson('users/' + email + '/sessions/' + sid + '.json', function (s) {
+        if (!s || typeof s !== 'object') return undefined;
+        if (s.revoked || s.status === 'revoked') return undefined;
+        if (s.email && normalizeEmail(s.email) !== email) return undefined;
+        s.lastSeen = now;
+        return s;
+      }, 'touch web session ' + sid);
+    } catch (e) {}
+  }
+  async function validateWebSession(force) {
+    var acc = state.account;
+    if (!acc || !cloudReady()) return true;
+    if (!acc.sid) {
+      try {
+        await registerWebSession(acc);
+        if (state.account && normalizeEmail(state.account.email) === normalizeEmail(acc.email)) saveSessionLocal();
+      } catch (e) {}
+      return true;
+    }
+    var now = Date.now();
+    if (!force && now - (state.lastSessionCheckAt || 0) < 20000) return true;
+    state.lastSessionCheckAt = now;
+    var email = normalizeEmail(acc.email);
+    var sid = acc.sid;
+    try {
+      var d = await cloudGet('users/' + email + '/sessions/' + sid + '.json');
+      if (!state.account || normalizeEmail(state.account.email) !== email) return true;
+      if (!d || !d.text) {
+        forceSessionLogout(t('此设备已被退出登录，请重新登录'));
+        return false;
+      }
+      var doc = JSON.parse(d.text);
+      if (doc.revoked || doc.status === 'revoked' ||
+          (doc.email && normalizeEmail(doc.email) !== email)) {
+        forceSessionLogout(t('此设备已被退出登录，请重新登录'));
+        return false;
+      }
+      touchWebSession(false);
+      return true;
+    } catch (e) {
+      return true;
+    }
+  }
+  function forceSessionLogout(msg) {
+    if (!state.account) return;
+    stopQrLogin(false);
+    stopGithubLogin(false);
+    logoutLocal();
+    toast(msg || t('此设备已被退出登录，请重新登录'));
+  }
+  async function revokeWebSessionById(email, sid, by) {
+    if (!email || !sid) return false;
+    try {
+      var done = false;
+      await cloudUpdateJson('users/' + normalizeEmail(email) + '/sessions/' + sid + '.json',
+        function (s) {
+          if (!s || s.revoked || s.status === 'revoked') return undefined;
+          s.revoked = true;
+          s.status = 'revoked';
+          s.revokedAt = Date.now();
+          s.revokedBy = by || 'self';
+          done = true;
+          return s;
+        }, 'revoke web session ' + sid);
+      return done;
+    } catch (e) { return false; }
+  }
+  async function listAccountSessions(email) {
+    var target = normalizeEmail(email);
+    var items = await cloudList('users/' + target + '/sessions');
+    var files = items.filter(function (it) {
+      return it && it.type === 'file' && /\.json$/i.test(it.name || '');
+    });
+    var rows = await Promise.all(files.map(async function (it) {
+      try {
+        var d = await cloudGet(it.path);
+        if (!d || !d.text) return null;
+        var o = JSON.parse(d.text);
+        if (o.email && normalizeEmail(o.email) !== target) return null;
+        o._id = String(it.name).replace(/\.json$/i, '');
+        o._path = it.path;
+        return o;
+      } catch (e) { return null; }
+    }));
+    return rows.filter(function (o) { return o && !o.revoked && o.status !== 'revoked'; });
   }
 
   /* ================================================================
@@ -661,7 +912,9 @@
     scan: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 8V5.4A1.4 1.4 0 0 1 5.4 4H8M16 4h2.6A1.4 1.4 0 0 1 20 5.4V8M20 16v2.6a1.4 1.4 0 0 1-1.4 1.4H16M8 20H5.4A1.4 1.4 0 0 1 4 18.6V16"/><rect x="7.5" y="7.5" width="3.5" height="3.5" rx=".6"/><rect x="13" y="7.5" width="3.5" height="3.5" rx=".6"/><rect x="7.5" y="13" width="3.5" height="3.5" rx=".6"/></svg>',
     sync: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 12a7.4 7.4 0 1 1-2.2-5.3"/><path d="M19.4 4.4v4.2h-4.2"/></svg>',
     update: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7.6 8.4L12 4l4.4 4.4M4.6 20h14.8"/></svg>',
-    image: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="4.6" width="16.8" height="14.8" rx="2.4"/><circle cx="8.8" cy="9.6" r="1.5"/><path d="M4.4 17l4.8-4.4 3.4 3 2.6-2.3 4.4 4"/></svg>'
+    image: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="4.6" width="16.8" height="14.8" rx="2.4"/><circle cx="8.8" cy="9.6" r="1.5"/><path d="M4.4 17l4.8-4.4 3.4 3 2.6-2.3 4.4 4"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6.4" y="2.8" width="11.2" height="18.4" rx="2.4"/><path d="M10.4 18.2h3.2"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2l7.2 2.6v5.4c0 4.4-3 7.4-7.2 9.6-4.2-2.2-7.2-5.2-7.2-9.6V5.8z"/><path d="M9 12.2l2.2 2.2 4-4"/></svg>'
   };
 
   function choiceDialog(opts) {
@@ -877,6 +1130,14 @@
       if (blocked) throw new Error(blocked);
       var hash = await pbkdf2Hex(password, acc.salt || '', acc.iter || 12000);
       if (String(hash).toLowerCase() !== String(acc.hash || '').toLowerCase()) throw new Error(t('邮箱或密码不正确'));
+      if (acc.twoFactorEnabled && acc.totpSecret) {
+        hideLoading(true);
+        state.loginBusy = false;
+        btn.disabled = false;
+        btn.textContent = t('登录');
+        showEmailTwoFactorDialog(email, acc);
+        return;
+      }
       var session = sessionFromAccount(acc, 'email');
       hideLoading(true);
       state.loginBusy = false;
@@ -894,6 +1155,58 @@
     }
   }
 
+
+  function showEmailTwoFactorDialog(email, acc) {
+    openModal(
+      '<div class="modal-card rel">' +
+        '<div class="modal-title">' + esc(t('双重验证')) + '</div>' +
+        '<div class="modal-body">' +
+          '<p class="tfa-hint">' + esc(t('请输入验证器中的 6 位验证码')) + '</p>' +
+          '<input id="emailTwoFaInput" class="field tfa-input" type="tel" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="' + esc(t('6 位验证码')) + '">' +
+          '<div id="emailTwoFaError" class="form-error" role="alert"></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="plain" data-close-modal>' + esc(t('取消')) + '</button>' +
+          '<button type="button" data-act="verify-2fa">' + esc(t('验证')) + '</button>' +
+        '</div>' +
+      '</div>',
+      { dismissible: true }
+    );
+    var input = $('#emailTwoFaInput');
+    var err = $('#emailTwoFaError');
+    var okBtn = $('[data-act="verify-2fa"]');
+    if (input) setTimeout(function () { try { input.focus(); } catch (e) {} }, 80);
+    async function submit() {
+      var code = (input && input.value || '').replace(/[^0-9]/g, '');
+      err.textContent = '';
+      if (code.length !== 6) { err.textContent = t('请输入 6 位双重验证码'); return; }
+      okBtn.disabled = true;
+      okBtn.textContent = t('正在验证…');
+      try {
+        var ok = await verifyTotp(acc.totpSecret, code);
+        if (!ok) {
+          err.textContent = t('双重验证码不正确');
+          okBtn.disabled = false;
+          okBtn.textContent = t('验证');
+          if (input) { input.value = ''; input.focus(); }
+          return;
+        }
+        var session = sessionFromAccount(acc, 'email');
+        closeModal();
+        clearEmailForm();
+        enterApp(session);
+        toast(t('登录') + ' · ' + session.nickname);
+      } catch (e) {
+        err.textContent = t('验证失败，请重试');
+        okBtn.disabled = false;
+        okBtn.textContent = t('验证');
+      }
+    }
+    okBtn.addEventListener('click', submit);
+    if (input) input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); submit(); }
+    });
+  }
 
   /* ================================================================
    *  GitHub 登录（GitHub 设备授权流 + Actions 中继，无需手动配置令牌）
@@ -1130,6 +1443,76 @@
     var mobile = /Mobile|Android|iPhone|iPad/i.test(ua);
     return os + ' · ' + br + ' · ' + (mobile ? 'Mobile' : 'Desktop');
   }
+  function detectWebDevice() {
+    var ua = navigator.userAgent || '';
+    var os = t('未知设备');
+    var osFull = '';
+    var m;
+    if (/HarmonyOS/i.test(ua)) os = 'HarmonyOS';
+    else if (/Android/i.test(ua)) {
+      os = 'Android';
+      if ((m = ua.match(/Android\s+([0-9.]+)/))) osFull = 'Android ' + m[1];
+    } else if (/iPhone|iPad|iPod/i.test(ua)) {
+      os = 'iOS';
+      if ((m = ua.match(/OS (\d+[_.\d]*) like Mac OS X/))) osFull = 'iOS ' + m[1].replace(/_/g, '.');
+    } else if (/Windows/i.test(ua)) os = 'Windows';
+    else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
+    else if (/Linux/i.test(ua)) os = 'Linux';
+    var br = 'Browser';
+    var bv = '';
+    if ((m = ua.match(/Edg\/(\d+)/))) { br = 'Edge'; bv = m[1]; }
+    else if ((m = ua.match(/OPR\/(\d+)/))) { br = 'Opera'; bv = m[1]; }
+    else if ((m = ua.match(/Chrome\/(\d+)/))) { br = 'Chrome'; bv = m[1]; }
+    else if ((m = ua.match(/Firefox\/(\d+)/))) { br = 'Firefox'; bv = m[1]; }
+    else if ((m = ua.match(/Version\/(\d+).*Safari/))) { br = 'Safari'; bv = m[1]; }
+    var browser = br + (bv ? ' ' + bv : '');
+    var mobile = /Mobile|Android|iPhone|iPad/i.test(ua);
+    var osLabel = osFull || os;
+    return {
+      platform: os,
+      os: osLabel,
+      browser: browser,
+      deviceName: browser + ' · ' + osLabel,
+      client: 'web',
+      mobile: mobile,
+      ua: ua
+    };
+  }
+  function joinRegionParts(parts) {
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var p = String(parts[i] == null ? '' : parts[i]).trim();
+      if (!p) continue;
+      var dup = false;
+      for (var j = 0; j < out.length; j++) {
+        if (out[j] === p || out[j].indexOf(p) >= 0 || p.indexOf(out[j]) >= 0) { dup = true; break; }
+      }
+      if (!dup) out.push(p);
+    }
+    return out.join(' · ');
+  }
+  async function fetchGeoInfo() {
+    var result = { ip: '', region: '', location: '' };
+    try {
+      var r = await Promise.race([
+        fetch('https://ipwho.is/?lang=zh-CN', { cache: 'no-store' }),
+        new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 4200); })
+      ]);
+      if (r && r.ok) {
+        var j = await r.json();
+        if (j && j.success !== false && j.ip) {
+          result.ip = String(j.ip || '');
+          result.region = joinRegionParts([j.country, j.region, j.city]);
+          result.location = result.region;
+        }
+      }
+    } catch (e) {}
+    if (!result.ip) {
+      var ip = await fetchIP();
+      if (ip && ip !== t('未知 IP')) result.ip = ip;
+    }
+    return result;
+  }
   async function fetchIP() {
     function withTimeout(p, ms) {
       return new Promise(function (resolve, reject) {
@@ -1182,7 +1565,7 @@
     if (sub != null && ss) ss.textContent = sub;
     var showRetry = stateName === 'rejected' || stateName === 'expired' || stateName === 'error';
     if (retry) retry.classList.toggle('hidden', !showRetry);
-    if (cd) cd.classList.toggle('hidden', stateName === 'approved' || stateName === 'rejected' || stateName === 'expired' || stateName === 'error' || stateName === 'loading');
+    if (cd) cd.classList.toggle('hidden', stateName === 'scanned' || stateName === 'approved' || stateName === 'rejected' || stateName === 'expired' || stateName === 'error' || stateName === 'loading');
   }
 
   function renderQrSvg(text) {
@@ -1201,7 +1584,7 @@
   function updateQrCountdown() {
     var qr = state.qr;
     if (!qr || !qr.doc) return;
-    if (qr.doc.status === 'approved' || qr.doc.status === 'rejected') return;
+    if (qr.doc.status === 'scanned' || qr.doc.status === 'approved' || qr.doc.status === 'rejected') return;
     var left = Math.max(0, qr.doc.expiresAt - Date.now());
     var sec = Math.ceil(left / 1000);
     var mm = String(Math.floor(sec / 60)).padStart(2, '0');
@@ -1226,7 +1609,7 @@
       return;
     }
     if (state.view !== 'qr') return;
-    var qr = { alive: true, sid: '', key: '', doc: null, sha: '', polling: false, handled: false, pollTimer: 0, tickTimer: 0 };
+    var qr = { alive: true, sid: '', key: '', doc: null, sha: '', polling: false, handled: false, pollTimer: 0, tickTimer: 0, geo: null, dev: null };
     state.qr = qr;
     setQrCard('loading', t('使用手机 App 扫一扫'), t('打开 AbyssSeek → 设置 → 扫一扫'));
     var cd = $('#qrCountdown'); if (cd) cd.classList.add('hidden');
@@ -1234,6 +1617,7 @@
     $('#qrCanvas').innerHTML = '';
     try {
       var sid = presetSid, key = presetKey, doc, sha = '';
+      var dev = detectWebDevice();
       if (sid && key) {
         var existing = await cloudGet('qrsessions/' + sid + '.json');
         if (!qr.alive) return;
@@ -1241,25 +1625,41 @@
         doc = JSON.parse(existing.text);
         if (doc.keyHash !== await sha256Hex(key)) throw new Error(t('二维码无效或已过期'));
         sha = existing.sha;
+        qr.geo = { ip: doc.ip || '', region: doc.region || doc.location || '', location: doc.location || doc.region || '' };
+        qr.dev = {
+          platform: doc.platform || dev.platform,
+          os: doc.os || dev.os,
+          browser: doc.browser || dev.browser,
+          deviceName: doc.deviceName || doc.device || dev.deviceName,
+          ua: doc.ua || dev.ua
+        };
       } else {
         sid = randomHex(16);
         key = randomHex(16);
-        var device = detectDevice();
-        var ip = await fetchIP();
+        var geo = await fetchGeoInfo();
         if (!qr.alive) return;
         var now = Date.now();
         var keyHash = await sha256Hex(key);
+        var deviceText = dev.deviceName + (dev.mobile ? ' · Mobile' : ' · Desktop');
         doc = {
           sid: sid,
           keyHash: keyHash,
-          device: device,
-          ip: ip,
+          device: deviceText,
+          deviceName: dev.deviceName,
+          browser: dev.browser,
+          os: dev.os,
+          platform: dev.platform,
+          region: geo.region || geo.location || '',
+          location: geo.location || geo.region || '',
+          ip: geo.ip || '',
           ua: navigator.userAgent,
           createdAt: now,
           expiresAt: now + QR_TTL,
           status: 'pending',
           site: 'AbyssSeek web'
         };
+        qr.geo = geo;
+        qr.dev = dev;
         var put = await cloudPut('qrsessions/' + sid + '.json', JSON.stringify(doc, null, 2) + '\n', 'create web login qr session', null);
         sha = put.sha;
       }
@@ -1269,10 +1669,13 @@
       renderQrSvg(qrUrl);
       try { history.replaceState(null, '', location.pathname + location.search + '#qrlogin/' + sid + '/' + key); } catch (ignored) {}
       applyQrDoc(qr, doc);
-      if (doc.status === 'approved') return;
-      qr.tickTimer = setInterval(updateQrCountdown, 500);
+      if (qr.handled || doc.status === 'approved' || doc.status === 'rejected'
+          || doc.status === 'expired' || Date.now() > doc.expiresAt) return;
+      if (doc.status !== 'scanned') {
+        qr.tickTimer = setInterval(updateQrCountdown, 500);
+        updateQrCountdown();
+      }
       qr.pollTimer = setInterval(function () { pollQr(qr); }, 1500);
-      updateQrCountdown();
     } catch (e) {
       if (!qr.alive) return;
       setQrCard('error', t('登录失败'), (e && e.message) ? e.message : t('网络异常，请检查你的网络状况'));
@@ -1305,8 +1708,12 @@
     if (!qr || !qr.alive) return;
     var st = doc.status || 'pending';
     if (st === 'scanned') {
+      if (qr.tickTimer) { clearInterval(qr.tickTimer); qr.tickTimer = 0; }
+      var cd = $('#qrCountdown');
+      if (cd) { cd.classList.add('hidden'); cd.textContent = ''; }
+      var qrCanvas = $('#qrCanvas');
+      if (qrCanvas) qrCanvas.innerHTML = '';
       setQrCard('scanned', t('已扫码'), t('等待在手机上同意登录…'));
-      var cd = $('#qrCountdown'); if (cd) cd.classList.remove('hidden');
     } else if (st === 'rejected') {
       setQrCard('rejected', t('已拒绝本次登录'), t('重新扫码'));
       clearInterval(qr.pollTimer); clearInterval(qr.tickTimer);
@@ -1336,7 +1743,12 @@
       var blocked = accountBlocked(acc);
       if (blocked) throw new Error(blocked);
       var session = sessionFromAccount(acc, 'qr');
-      await sleep(750);
+      var hints = {
+        geo: qr.geo || { ip: doc.ip || '', region: doc.region || doc.location || '', location: doc.location || doc.region || '' },
+        dev: qr.dev || detectWebDevice()
+      };
+      try { await registerWebSession(session, hints); } catch (ignored) {}
+      await sleep(450);
       if (state.qr === qr) {
         if (qr.sha) cloudDelete('qrsessions/' + qr.sid + '.json', 'cleanup web login session', qr.sha);
         state.qr = null;
@@ -1541,6 +1953,8 @@
     var email = state.account.email;
     var task = (async function () {
       try {
+        if (!(await validateWebSession(false))) return;
+        if (!state.account || state.account.email !== email) return;
         updateSyncState('syncing');
         var d = await cloudGet('users/' + email + '/chats.json');
         if (!state.account || state.account.email !== email) return;
@@ -1555,6 +1969,7 @@
         if (!d || canonicalChats(merged) !== canonicalChats(remote)) scheduleSync(60);
         state.pullRetry = 0;
         updateSyncState('synced');
+        touchWebSession(false);
       } catch (e) {
         if (state.account && state.account.email === email) {
           state.pullRetry = (state.pullRetry || 0) + 1;
@@ -1582,6 +1997,8 @@
   async function syncCloudChats(rethrow) {
     if (!state.account) return;
     if (state.syncing) { state.syncAgain = true; return; }
+    if (!(await validateWebSession(false))) return;
+    if (!state.account) return;
     state.syncing = true;
     var email = state.account.email;
     try {
@@ -1635,6 +2052,10 @@
     state.syncStatus = 'syncing';
     clearTimeout(state.syncTimer);
     clearTimeout(state.pullRetryTimer);
+    if (!session.sid) {
+      try { await registerWebSession(session); } catch (e) {}
+      if (!state.account || state.account !== session) return;
+    }
     saveSessionLocal();
     var localRaw = null;
     try { localRaw = await withTimeout(loadLocalChats(session.email), 2200, null); } catch (e) { localRaw = null; }
@@ -1679,6 +2100,9 @@
         toast(blocked);
         return;
       }
+      if (session.sid) {
+        if (!(await validateWebSession(true))) return;
+      }
       var prof = null;
       try {
         var pd = await cloudGet('users/' + normalizeEmail(session.email) + '/profile.json');
@@ -1694,6 +2118,14 @@
       }
       if (acc.github) fresh.github = acc.github;
       fresh.loginAt = session.loginAt || Date.now();
+      fresh.sid = (state.account && state.account.sid) || session.sid || '';
+      fresh.createdAt = (state.account && state.account.createdAt) || session.createdAt || Date.now();
+      fresh.twoFactorEnabled = !!(acc.twoFactorEnabled && acc.totpSecret);
+      state.twoFactorEnabled = fresh.twoFactorEnabled;
+      if (!fresh.sid) {
+        try { await registerWebSession(fresh); } catch (e) {}
+      }
+      if (!state.account || state.account.email !== session.email) return;
       state.account = fresh;
       saveSessionLocal();
       updateSidebarUser();
@@ -1738,6 +2170,9 @@
     state.pendingImage = '';
     state.qr = null;
     state.avatarDataUrl = '';
+    state.lastSessionCheckAt = 0;
+    state.sessionTouchAt = 0;
+    state.twoFactorEnabled = false;
     try { localStorage.removeItem(LS.session); } catch (e) {}
     closeModal();
     closeDrawer();
@@ -1752,8 +2187,13 @@
       danger: true,
       onOk: function () {
         stopQrLogin(false);
+        var oldEmail = state.account ? normalizeEmail(state.account.email) : '';
+        var oldSid = state.account ? state.account.sid : '';
         logoutLocal();
         toast(t('退出登录'));
+        if (oldEmail && oldSid) {
+          revokeWebSessionById(oldEmail, oldSid, 'self').catch(function () {});
+        }
       }
     });
   }
@@ -2271,6 +2711,8 @@
           '<div class="settings-section">' + esc(t('账户')) + '</div>' +
           '<div class="settings-group">' +
             '<button type="button" class="srow" data-set="account">' + ICON.person + '<span class="slabel">' + esc(t('账号管理')) + '</span>' + ICON.chev + '</button>' +
+            '<button type="button" class="srow" data-set="devices">' + ICON.phone + '<span class="slabel">' + esc(t('已登录的设备')) + '</span>' + ICON.chev + '</button>' +
+            '<button type="button" class="srow" data-set="twofa">' + ICON.shield + '<span class="slabel">' + esc(t('双重验证')) + '</span><span class="sval" id="twoFaVal">' + esc(state.twoFactorEnabled ? t('已开启') : t('未开启')) + '</span>' + ICON.chev + '</button>' +
             '<button type="button" class="srow" data-set="avatar">' + ICON.image + '<span class="slabel">' + esc(t('QQ 头像')) + '</span><span class="sval">' + esc(state.account.qq || t('默认头像')) + '</span>' + ICON.chev + '</button>' +
             '<button type="button" class="srow" data-set="data">' + ICON.storage + '<span class="slabel">' + esc(t('数据管理')) + '</span>' + ICON.chev + '</button>' +
             '<button type="button" class="srow" data-set="sync">' + ICON.sync + '<span class="slabel">' + esc(t('云端同步')) + '</span>' + ICON.chev + '</button>' +
@@ -2297,10 +2739,13 @@
         '</div>' +
       '</div>';
     var root = openModal(html, { dismissible: true });
+    refreshTwoFactorBadge();
     $$('[data-set]', root).forEach(function (b) {
       b.addEventListener('click', function () {
         var which = b.dataset.set;
         if (which === 'account') { closeModal(); openAccountDialog(true); }
+        else if (which === 'devices') { closeModal(); openDevicesDialog(true); }
+        else if (which === 'twofa') { closeModal(); openTwoFactorDialog(true); }
         else if (which === 'avatar') { closeModal(); openAvatarDialog(true); }
         else if (which === 'data') { closeModal(); openDataDialog(true); }
         else if (which === 'sync') syncNow();
@@ -2312,6 +2757,272 @@
       });
     });
   }
+  async function refreshTwoFactorBadge() {
+    if (!state.account) return;
+    try {
+      var arr = await readAccounts();
+      var acc = findAccount(arr, normalizeEmail(state.account.email));
+      if (!acc) return;
+      state.twoFactorEnabled = !!(acc.twoFactorEnabled && acc.totpSecret);
+      var el = $('#twoFaVal');
+      if (el) el.textContent = state.twoFactorEnabled ? t('已开启') : t('未开启');
+    } catch (e) {}
+  }
+
+  function deviceCardHtml(s) {
+    var isWeb = s.kind === 'web';
+    var kind = isWeb ? t('网页浏览器') : t('手机 APP');
+    var current = !!(state.account && s._id && s._id === state.account.sid);
+    var name = s.deviceName || s.device || t('未知设备');
+    var region = s.region || s.location || t('未知地区');
+    var rows = '';
+    if (isWeb) {
+      rows += '<div class="device-meta-row"><span>' + esc(t('浏览器')) + '</span><span>' + esc(s.browser || '—') + '</span></div>';
+    }
+    if (s.os) rows += '<div class="device-meta-row"><span>' + esc(t('系统')) + '</span><span>' + esc(s.os) + '</span></div>';
+    rows += '<div class="device-meta-row"><span>' + esc(t('所在地区')) + '</span><span>' + esc(region) + '</span></div>';
+    if (s.ip) rows += '<div class="device-meta-row"><span>' + esc(t('IP 地址')) + '</span><span>' + esc(s.ip) + '</span></div>';
+    rows += '<div class="device-meta-row"><span>' + esc(t('登录时间')) + '</span><span>' + esc(s.createdAt ? formatDate(s.createdAt) : '—') + '</span></div>';
+    rows += '<div class="device-meta-row"><span>' + esc(t('最近活动')) + '</span><span>' + esc(s.lastSeen ? formatDate(s.lastSeen) : '—') + '</span></div>';
+    return '<div class="device-card">' +
+      '<div class="device-head"><span class="device-kind">' + esc(kind) + '</span>' +
+        (current ? '<span class="device-current">' + esc(t('当前设备')) + '</span>' : '') + '</div>' +
+      '<div class="device-name">' + esc(name) + '</div>' +
+      '<div class="device-meta">' + rows + '</div>' +
+      (current
+        ? '<div class="device-self">' + esc(t('当前设备，如需退出请使用退出登录')) + '</div>'
+        : '<button type="button" class="device-out" data-revoke="' + esc(s._id) + '">' + esc(t('退出设备')) + '</button>') +
+    '</div>';
+  }
+
+  function openDevicesDialog(fromSettings) {
+    if (!state.account) return;
+    var email = normalizeEmail(state.account.email);
+    openModal(
+      '<div class="modal-card rel device-modal">' +
+        '<button type="button" class="modal-close-x" data-close-modal aria-label="' + esc(t('关闭')) + '">×</button>' +
+        '<div class="modal-title">' + esc(t('已登录的设备')) + '</div>' +
+        '<div class="modal-body">' +
+          '<p class="device-desc">' + esc(t('查看已登录该账号的手机 App 和网页浏览器。发现不认识的设备，可立即将其退出登录。')) + '</p>' +
+          '<div id="devicesBody" class="devices-body"><div class="devices-loading">' + esc(t('正在加载...')) + '</div></div>' +
+        '</div>' +
+        '<div class="modal-actions"><button type="button" style="border-left:none" data-close-modal>' + esc(t('关闭')) + '</button></div>' +
+      '</div>',
+      { dismissible: true, returnToSettings: !!fromSettings }
+    );
+    loadWebDevices(email, fromSettings);
+  }
+
+  async function loadWebDevices(email, fromSettings) {
+    var body = $('#devicesBody');
+    if (!body) return;
+    body.innerHTML = '<div class="devices-loading">' + esc(t('正在加载...')) + '</div>';
+    try {
+      var rows = await listAccountSessions(email);
+      rows.sort(function (a, b) {
+        var ca = a._id === (state.account && state.account.sid);
+        var cb = b._id === (state.account && state.account.sid);
+        if (ca !== cb) return ca ? -1 : 1;
+        return (b.lastSeen || b.createdAt || 0) - (a.lastSeen || a.createdAt || 0);
+      });
+      if (!document.getElementById('devicesBody')) return;
+      if (!rows.length) {
+        body.innerHTML = '<div class="devices-empty">' + esc(t('暂无其他已登录设备')) + '</div>';
+        return;
+      }
+      var map = {};
+      body.innerHTML = rows.map(function (s) { map[s._id] = s; return deviceCardHtml(s); }).join('');
+      body.onclick = function (e) {
+        var b = e.target.closest ? e.target.closest('[data-revoke]') : null;
+        if (!b) return;
+        var id = b.getAttribute('data-revoke');
+        if (!id || !map[id]) return;
+        showRevokeDeviceConfirm(email, id, map[id], fromSettings);
+      };
+    } catch (e) {
+      if (!document.getElementById('devicesBody')) return;
+      body.innerHTML = '<div class="devices-error">' + esc(t('加载失败，请重试')) + '</div>' +
+        '<button type="button" class="btn btn-soft device-retry" data-retry-devices>' + esc(t('重新加载')) + '</button>';
+      var retry = $('[data-retry-devices]', body);
+      if (retry) retry.addEventListener('click', function () { loadWebDevices(email, fromSettings); });
+    }
+  }
+
+  function showRevokeDeviceConfirm(email, sid, session, fromSettings) {
+    var name = (session && (session.deviceName || session.device)) || t('未知设备');
+    openModal(
+      '<div class="modal-card rel">' +
+        '<div class="modal-title">' + esc(t('退出设备？')) + '</div>' +
+        '<div class="modal-body">' +
+          '<p class="tfa-hint">' + esc(t('退出后，该设备将立即退出登录，需要重新登录才能使用。')) + '</p>' +
+          '<div class="revoke-device-name">' + esc(name) + '</div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="plain" id="revokeCancel">' + esc(t('取消')) + '</button>' +
+          '<button type="button" class="danger" id="revokeConfirm">' + esc(t('退出设备')) + '</button>' +
+        '</div>' +
+      '</div>',
+      { dismissible: true, returnToSettings: !!fromSettings }
+    );
+    $('#revokeCancel').addEventListener('click', function () { openDevicesDialog(fromSettings); });
+    $('#revokeConfirm').addEventListener('click', async function () {
+      var btn = this;
+      btn.disabled = true;
+      btn.textContent = t('正在退出设备…');
+      var by = 'web:' + (state.account ? state.account.sid : '');
+      var ok = await revokeWebSessionById(email, sid, by);
+      toast(ok ? t('设备已退出登录') : t('操作失败，请重试'));
+      openDevicesDialog(fromSettings);
+    });
+  }
+
+  async function openTwoFactorDialog(fromSettings) {
+    if (!state.account) return;
+    showLoading(t('正在加载...'));
+    try {
+      var arr = await readAccounts();
+      var acc = findAccount(arr, normalizeEmail(state.account.email));
+      if (!acc) throw new Error(t('账号不存在'));
+      var enabled = !!(acc.twoFactorEnabled && acc.totpSecret);
+      state.twoFactorEnabled = enabled;
+      hideLoading(true);
+      if (enabled) showTwoFactorEnabledDialog(fromSettings, acc.totpSecret || '');
+      else showTwoFactorSetupDialog(fromSettings, generateTotpSecret());
+    } catch (e) {
+      hideLoading(true);
+      toast(t('云端服务连接失败：') + ((e && e.message) || t('网络错误')));
+      if (fromSettings) openSettings();
+    }
+  }
+
+  function showTwoFactorSetupDialog(fromSettings, secret) {
+    openModal(
+      '<div class="modal-card rel">' +
+        '<button type="button" class="modal-close-x" data-close-modal aria-label="' + esc(t('关闭')) + '">×</button>' +
+        '<div class="modal-title">' + esc(t('开启双重验证')) + '</div>' +
+        '<div class="modal-body">' +
+          '<p class="tfa-hint">' + esc(t('在验证器 App 中手动输入以下 Base32 密钥，然后点击“确认已复制”')) + '</p>' +
+          '<div class="tfa-secret" id="tfaSecret">' + esc(secret) + '</div>' +
+          '<div class="tfa-copy-row"><button type="button" class="link-btn" id="tfaCopyBtn">' + esc(t('复制密钥')) + '</button></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="plain" data-close-modal>' + esc(t('取消')) + '</button>' +
+          '<button type="button" id="tfaCopiedBtn">' + esc(t('确认已复制')) + '</button>' +
+        '</div>' +
+      '</div>',
+      { dismissible: true, returnToSettings: !!fromSettings }
+    );
+    $('#tfaCopyBtn').addEventListener('click', function () { copyText(secret, t('已复制')); });
+    $('#tfaCopiedBtn').addEventListener('click', function () {
+      closeModal();
+      showTwoFactorCodeDialog(fromSettings, secret, false);
+    });
+  }
+
+  function showTwoFactorEnabledDialog(fromSettings, secret) {
+    openModal(
+      '<div class="modal-card rel">' +
+        '<button type="button" class="modal-close-x" data-close-modal aria-label="' + esc(t('关闭')) + '">×</button>' +
+        '<div class="modal-title">' + esc(t('双重验证')) + '</div>' +
+        '<div class="modal-body">' +
+          '<p class="tfa-hint">' + esc(t('双重验证已开启，登录时需要输入验证器中的 6 位验证码')) + '</p>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="plain" data-close-modal>' + esc(t('取消')) + '</button>' +
+          '<button type="button" class="danger" id="tfaDisableBtn">' + esc(t('关闭双重验证')) + '</button>' +
+        '</div>' +
+      '</div>',
+      { dismissible: true, returnToSettings: !!fromSettings }
+    );
+    $('#tfaDisableBtn').addEventListener('click', function () {
+      closeModal();
+      showTwoFactorCodeDialog(fromSettings, secret, true);
+    });
+  }
+
+  function showTwoFactorCodeDialog(fromSettings, secret, forDisable) {
+    var title = forDisable ? t('关闭双重验证') : t('双重验证');
+    var hint = forDisable ? t('请输入验证器中的 6 位验证码以关闭双重验证') : t('请输入验证器生成的 6 位验证码');
+    var okLabel = forDisable ? t('关闭双重验证') : t('确认');
+    openModal(
+      '<div class="modal-card rel">' +
+        '<button type="button" class="modal-close-x" data-close-modal aria-label="' + esc(t('关闭')) + '">×</button>' +
+        '<div class="modal-title">' + esc(title) + '</div>' +
+        '<div class="modal-body">' +
+          '<p class="tfa-hint">' + esc(hint) + '</p>' +
+          '<input id="tfaCodeInput" class="field tfa-input" type="tel" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="' + esc(t('6 位验证码')) + '">' +
+          '<div id="tfaCodeError" class="form-error" role="alert"></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="plain" data-close-modal>' + esc(t('取消')) + '</button>' +
+          '<button type="button" id="tfaCodeConfirm">' + esc(okLabel) + '</button>' +
+        '</div>' +
+      '</div>',
+      { dismissible: true, returnToSettings: !!fromSettings }
+    );
+    var input = $('#tfaCodeInput');
+    var err = $('#tfaCodeError');
+    var btn = $('#tfaCodeConfirm');
+    if (input) setTimeout(function () { try { input.focus(); } catch (e) {} }, 80);
+    async function submit() {
+      var code = (input && input.value || '').replace(/[^0-9]/g, '');
+      err.textContent = '';
+      if (code.length !== 6) { err.textContent = t('请输入 6 位双重验证码'); return; }
+      btn.disabled = true;
+      var oldText = btn.textContent;
+      btn.textContent = t('正在验证…');
+      try {
+        var ok = await verifyTotp(secret, code);
+        if (!ok) {
+          err.textContent = t('双重验证码不正确');
+          btn.disabled = false;
+          btn.textContent = oldText;
+          if (input) { input.value = ''; input.focus(); }
+          return;
+        }
+        var email = normalizeEmail(state.account.email);
+        var now = Date.now();
+        await cloudUpdateJson('accounts.json', function (arr) {
+          if (!Array.isArray(arr)) arr = [];
+          var a = findAccount(arr, email);
+          if (!a) throw new Error(t('账号不存在'));
+          if (forDisable) {
+            a.totpSecret = '';
+            a.twoFactorEnabled = false;
+            a.totpDisabledAt = now;
+          } else {
+            a.totpSecret = secret;
+            a.twoFactorEnabled = true;
+            a.totpEnabledAt = now;
+          }
+          a.updatedAt = now;
+          return arr;
+        }, (forDisable ? 'disable 2fa ' : 'enable 2fa ') + email);
+        await cloudUpdateJson('users/' + email + '/profile.json', function (p) {
+          if (!p || typeof p !== 'object') p = {};
+          p.email = email;
+          p.twoFactorEnabled = !forDisable;
+          if (forDisable) p.totpDisabledAt = now; else p.totpEnabledAt = now;
+          p.updatedAt = now;
+          return p;
+        }, (forDisable ? 'disable 2fa ' : 'enable 2fa ') + email);
+        state.twoFactorEnabled = !forDisable;
+        if (state.account) state.account.twoFactorEnabled = !forDisable;
+        closeModal();
+        toast(forDisable ? t('双重验证已关闭') : t('双重验证已开启'));
+        openSettings();
+      } catch (e) {
+        err.textContent = t('云端服务连接失败：') + ((e && e.message) || t('网络错误'));
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    }
+    btn.addEventListener('click', submit);
+    if (input) input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); submit(); }
+    });
+  }
+
   async function syncNow() {
     closeModal();
     toast(t('同步中…'));
