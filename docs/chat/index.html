@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c10">
+<script>(function(){try{var t=localStorage.getItem('abyss_web_theme_v1')||'system';var d=t==='dark'||(t==='system'&&!window.matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){document.documentElement.dataset.theme='dark';}})();</script>
+<title>AbyssSeek 网页版</title>
+<link rel="icon" type="image/png" href="assets/logo.png">
+<link rel="stylesheet" href="web.css?v=1303" onerror="(function(){var n=0;function r(){if(n++>=5)return;var l=document.createElement('link');l.rel='stylesheet';l.href='web.css?v=1303&retry='+n+'-'+Date.now();l.onerror=function(){setTimeout(r,650)};document.head.appendChild(l)}setTimeout(r,650)})()">
+</head>
+<body data-view="welcome">
+
+<div id="toast" class="toast" role="status"></div>
+
+<div id="loadingOverlay" class="overlay hidden" aria-hidden="true">
+  <div class="loading-card">
+    <div class="spinner"></div>
+    <div id="loadingText" class="loading-text" data-i18n="正在加载...">加载中</div>
+  </div>
+</div>
+
+<!-- ============================ 欢迎 / 登录 ============================ -->
+<section id="view-welcome" class="view welcome-view">
+  <div class="ambient ambient-a" aria-hidden="true"></div>
+  <div class="ambient ambient-b" aria-hidden="true"></div>
+  <a class="help-link" href="help.html" target="_blank" rel="noopener" data-i18n="帮助">帮助</a>
+  <div class="brand-block">
+    <img class="brand-logo" src="assets/logo.png" alt="AbyssSeek" onerror="(function(i){var n=+(i.dataset.r||0);if(n>=4)return;i.dataset.r=n+1;setTimeout(function(){i.src='assets/logo.png?v=1303&r='+Date.now()},600*(n+1))})(this)">
+    <div class="brand-name">AbyssSeek</div>
+    <div class="brand-slogan" data-i18n="探索未至之境">探索未至之境</div>
+  </div>
+  <div class="auth-actions">
+    <div class="auth-card">
+    <button id="btnGithub" class="btn btn-github btn-block is-off" type="button">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M12 2.2a9.8 9.8 0 0 0-3.1 19.1c.5.1.7-.2.7-.5v-1.9c-2.7.6-3.3-1.1-3.3-1.1-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.8.8.1-.6.3-1.1.6-1.3-2.2-.3-4.5-1.1-4.5-4.8 0-1.1.4-1.9 1-2.6-.1-.3-.4-1.3.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.3.2 2.3.1 2.6.6.7 1 1.5 1 2.6 0 3.7-2.3 4.5-4.5 4.8.4.3.7.9.7 1.8v2.7c0 .3.2.6.7.5A9.8 9.8 0 0 0 12 2.2z"/></svg>
+      <span data-i18n="GitHub 登录">GitHub 登录</span>
+    </button>
+    <button id="btnEmail" class="btn btn-primary btn-block" type="button" data-i18n="邮箱登录">邮箱登录</button>
+    <button id="btnQr" class="btn btn-ghost" type="button">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.4A1.4 1.4 0 0 1 5.4 4H8M16 4h2.6A1.4 1.4 0 0 1 20 5.4V8M20 16v2.6a1.4 1.4 0 0 1-1.4 1.4H16M8 20H5.4A1.4 1.4 0 0 1 4 18.6V16"/><rect x="7.5" y="7.5" width="3.5" height="3.5" rx=".6"/><rect x="13" y="7.5" width="3.5" height="3.5" rx=".6"/><rect x="7.5" y="13" width="3.5" height="3.5" rx=".6"/><path d="M13.4 13.4h1.2v1.2h-1.2zM15.4 15.4h1.2v1.2h-1.2zM13.4 16.6h1.2M16.6 13.4h.01"/></svg>
+      <span data-i18n="扫码登录">扫码登录</span>
+    </button>
+    </div>
+    <div class="auth-note" data-i18n="可使用手机 App 账号登录，也可以用手机 App「设置 → 扫一扫」扫码登录">可使用手机 App 账号登录，也可以用手机 App「设置 → 扫一扫」扫码登录</div>
+    <label class="agree-line">
+      <input id="agreeBox" type="checkbox" checked>
+      <span class="agree-check" aria-hidden="true"><svg viewBox="0 0 16 16" width="11" height="11"><path d="M3 8.4l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span><span data-i18n="我已阅读并同意">我已阅读并同意</span> <a href="terms.html" target="_blank" rel="noopener" data-i18n="用户协议">用户协议</a> <span data-i18n="与">与</span> <a href="privacy.html" target="_blank" rel="noopener" data-i18n="隐私政策">隐私政策</a></span>
+    </label>
+  </div>
+</section>
+
+<!-- ============================ 邮箱登录 ============================ -->
+<section id="view-email" class="view plain-view hidden">
+  <header class="simple-top">
+    <button class="icon-btn" data-back="welcome" aria-label="返回" data-i18n-aria="返回">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="simple-title" data-i18n="邮箱登录">邮箱登录</div>
+    <span class="top-spacer"></span>
+  </header>
+  <div class="email-wrap">
+    <img class="email-logo" src="assets/logo.png" alt="">
+    <h1 data-i18n="使用 AbyssSeek 账号登录">使用 AbyssSeek 账号登录</h1>
+    <p class="email-sub" data-i18n="与手机 App 共用同一个账号和云端对话">与手机 App 共用同一个账号和云端对话</p>
+    <form id="emailForm" novalidate>
+      <label class="field-label" for="emailInput" data-i18n="邮箱">邮箱</label>
+      <input id="emailInput" class="field" type="email" autocomplete="username" inputmode="email" placeholder="邮箱" data-i18n-ph="邮箱">
+      <div class="domain-pills" id="domainPills">
+        <button type="button" data-domain="163.com">163.com</button>
+        <button type="button" data-domain="126.com">126.com</button>
+        <button type="button" data-domain="qq.com">qq.com</button>
+        <button type="button" data-domain="foxmail.com">foxmail.com</button>
+        <button type="button" data-domain="outlook.com">outlook.com</button>
+        <button type="button" data-domain="hotmail.com">hotmail.com</button>
+        <button type="button" data-domain="live.com">live.com</button>
+      </div>
+      <label class="field-label" for="passInput" data-i18n="密码">密码</label>
+      <div class="pass-wrap">
+        <input id="passInput" class="field" type="password" autocomplete="current-password" placeholder="密码" data-i18n-ph="密码">
+        <button id="eyeBtn" class="eye-btn" type="button" aria-label="密码" data-i18n-aria="密码">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2.8 12c3 5 15.4 5 18.4 0 -3-5 -15.4-5 -18.4 0z"/><circle cx="12" cy="12" r="2.6"/></svg>
+        </button>
+      </div>
+      <div id="emailError" class="form-error" role="alert"></div>
+      <button id="emailSubmit" class="btn btn-primary btn-block" type="submit" data-i18n="登录">登录</button>
+    </form>
+    <div class="email-foot">
+      <p data-i18n="还没有账号？请先在手机 App 中使用邮箱注册，再回到网页版登录。">还没有账号？请先在手机 App 中使用邮箱注册，再回到网页版登录。</p>
+      <button class="link-btn" type="button" data-back="welcome" data-i18n="返回">返回</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 扫码登录 ============================ -->
+<section id="view-qr" class="view plain-view hidden">
+  <header class="simple-top">
+    <button class="icon-btn" data-back="welcome" aria-label="返回" data-i18n-aria="返回">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="simple-title" data-i18n="扫码登录">扫码登录</div>
+    <button id="qrRefreshTop" class="icon-btn" aria-label="重新扫码" data-i18n-aria="重新扫码">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 12a7.4 7.4 0 1 1-2.2-5.3"/><path d="M19.4 4.4v4.2h-4.2"/></svg>
+    </button>
+  </header>
+  <div class="qr-wrap">
+    <div class="qr-card" id="qrCard" data-state="loading">
+      <div class="qr-box">
+        <div id="qrCanvas" class="qr-canvas"></div>
+        <div id="qrLoading" class="qr-loading"><div class="spinner"></div><span data-i18n="正在加载...">加载中</span></div>
+        <div id="qrChecked" class="qr-checked" aria-hidden="true">
+          <div class="check-ring">
+            <svg viewBox="0 0 64 64" width="74" height="74"><circle class="check-circle" cx="32" cy="32" r="27" fill="none"/><path class="check-mark" d="M19 33.5l8.6 8.6L45.5 23" fill="none"/></svg>
+          </div>
+        </div>
+        <div id="qrScanLine" class="qr-scanline" aria-hidden="true"></div>
+      </div>
+      <div id="qrTitle" class="qr-title" data-i18n="使用手机 App 扫一扫">使用手机 App 扫一扫</div>
+      <div id="qrSub" class="qr-sub" data-i18n="打开 AbyssSeek → 设置 → 扫一扫">打开 AbyssSeek → 设置 → 扫一扫</div>
+      <div id="qrCountdown" class="qr-countdown"></div>
+      <button id="qrRefreshBtn" class="btn btn-soft qr-retry hidden" type="button" data-i18n="重新扫码">重新扫码</button>
+    </div>
+    <button class="link-btn" type="button" data-back="welcome" data-i18n="邮箱登录">邮箱登录</button>
+  </div>
+</section>
+
+<!-- ============================ 聊天主界面 ============================ -->
+<section id="view-app" class="view app-view hidden">
+  <div id="drawerScrim" class="drawer-scrim"></div>
+  <aside id="sidebar" class="sidebar">
+    <div class="side-head">
+      <div class="side-brand">
+        <img src="assets/logo.png" alt="" onerror="(function(i){var n=+(i.dataset.r||0);if(n>=4)return;i.dataset.r=n+1;setTimeout(function(){i.src='assets/logo.png?v=1303&r='+Date.now()},600*(n+1))})(this)">
+        <span>AbyssSeek</span>
+        <em data-i18n="网页版">网页版</em>
+      </div>
+      <button id="sideClose" class="icon-btn side-close" aria-label="关闭侧边栏" data-i18n-aria="关闭侧边栏">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <button id="newChatBtn" class="new-chat" type="button">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+      <span data-i18n="新对话">新对话</span>
+    </button>
+    <div class="side-section side-section-row"><span data-i18n="历史对话">历史对话</span><button type="button" id="syncState" class="sync-state" data-sync="idle"></button></div>
+    <div id="convList" class="conv-list"></div>
+    <div class="side-foot">
+      <div class="user-chip" id="userChip" role="button" tabindex="0">
+        <div class="avatar" id="sideAvatar">A</div>
+        <div class="user-meta">
+          <div class="user-name" id="sideName">用户</div>
+          <div class="user-email" id="sideEmail"></div>
+        </div>
+        <button id="settingsBtn" class="icon-btn gear-btn" aria-label="设置" title="设置" data-i18n-aria="设置">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08A1.7 1.7 0 0 0 10.2 3V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03z"/></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="chat-top">
+      <button id="menuBtn" class="icon-btn menu-btn" aria-label="打开侧边栏" data-i18n-aria="打开侧边栏">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
+      </button>
+      <div class="chat-title" id="chatTitle">新对话</div>
+      <div class="top-right">
+        <button id="shareChatBtn" class="icon-btn share-chat-btn hidden" type="button" data-i18n-aria="分享" data-i18n-title="分享">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg>
+        </button>
+        <span class="web-pill">AbyssSeek <span data-i18n="网页版">网页版</span></span>
+      </div>
+    </header>
+    <div id="noticeBanner" class="notice-banner hidden"></div>
+    <div id="chatScroll" class="chat-scroll">
+      <div id="welcomeHero" class="hero">
+        <img src="assets/logo.png" alt="" onerror="(function(i){var n=+(i.dataset.r||0);if(n>=4)return;i.dataset.r=n+1;setTimeout(function(){i.src='assets/logo.png?v=1303&r='+Date.now()},600*(n+1))})(this)">
+        <h1 data-i18n="今天有什么可以帮到你？">今天有什么可以帮到你？</h1>
+        <p data-i18n="探索未至之境">探索未至之境</p>
+        <div class="suggest-grid">
+          <button type="button" data-i18n="分析一下">分析一下</button>
+          <button type="button" data-i18n="解释一下">解释一下</button>
+          <button type="button" data-i18n="怎么办">怎么办</button>
+          <button type="button" data-i18n="这是什么">这是什么</button>
+        </div>
+      </div>
+      <div id="messages" class="messages"></div>
+    </div>
+    <footer class="composer-area">
+      <div class="composer" id="composer">
+        <div id="imgPreview" class="img-preview hidden"><img alt=""><button type="button" id="imgRemove" aria-label="删除" data-i18n-aria="删除">×</button></div>
+        <textarea id="inputBox" rows="1" placeholder="发消息" autocomplete="off" data-i18n-ph="发消息"></textarea>
+        <div class="composer-row">
+          <div class="chips">
+            <button id="thinkChip" class="chip active" type="button">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="2.1"/><ellipse cx="12" cy="12" rx="9" ry="3.7" transform="rotate(45 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.7" transform="rotate(-45 12 12)"/></svg>
+              <span data-i18n="深度思考">深度思考</span>
+            </button>
+            <button id="searchChip" class="chip active" type="button">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c-3.5 2.4-3.5 14.8 0 17.2M12 3.4c3.5 2.4 3.5 14.8 0 17.2"/></svg>
+              <span data-i18n="智能搜索">智能搜索</span>
+            </button>
+          </div>
+          <div class="composer-actions">
+            <button id="attachBtn" class="icon-btn" type="button" aria-label="选择图片" title="选择图片" data-i18n-aria="选择图片">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+            <input id="fileInput" type="file" accept="image/*" hidden>
+            <button id="sendBtn" class="send-btn" type="button" aria-label="发送" data-i18n-aria="发送">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="composer-foot" data-i18n="内容由 AI 生成，请仔细甄别">内容由 AI 生成，请仔细甄别</div>
+    </footer>
+  </main>
+</section>
+
+<div id="modalRoot" class="modal-root hidden" aria-hidden="true"></div>
+
+<script src="cloud-web.js?v=1303"></script>
+<script src="web/vendor/qrcode.min.js"></script>
+<script src="web/i18n.js?v=1303"></script>
+<script src="web.js?v=1303" onerror="(function(){var n=0;function r(){if(n++>=6)return;var s=document.createElement('script');s.src='web.js?v=1303&retry='+n+'-'+Date.now();s.onerror=function(){setTimeout(r,650+n*200)};document.body.appendChild(s)}setTimeout(r,500)})()"></script>
+</body>
+</html>

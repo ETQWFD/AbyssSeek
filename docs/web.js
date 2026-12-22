@@ -195,7 +195,7 @@
         if (tries >= 8) { resolve(); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'cloud-web.js?v=1302&retry=' + tries + '-' + Date.now();
+        s.src = 'cloud-web.js?v=1303&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () {
           if (window.__AS_CLOUD_SEALED__) resolve();
@@ -228,7 +228,7 @@
         if (tries >= 8) { resolve(false); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'web/i18n.js?v=1302&retry=' + tries + '-' + Date.now();
+        s.src = 'web/i18n.js?v=1303&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () { if (!done()) setTimeout(attempt, 400); };
         s.onerror = function () {
@@ -272,7 +272,7 @@
         var n = Number(img.getAttribute('data-logo-retry') || '0');
         if (n >= 3) return;
         img.setAttribute('data-logo-retry', String(n + 1));
-        setTimeout(function () { img.src = 'assets/logo.png?v=1302&r=' + Date.now(); }, 650 * (n + 1));
+        setTimeout(function () { img.src = 'assets/logo.png?v=1303&r=' + Date.now(); }, 650 * (n + 1));
       });
     });
   }
@@ -3442,6 +3442,19 @@
     bindWelcome();
     bindAppEvents();
     bindGlobalEvents();
+    // Official-site hero input hands off to /chat/?prompt=...; keep it ready in the composer.
+    try {
+      var qPrompt = new URLSearchParams(location.search).get('prompt');
+      if (qPrompt) {
+        var qInput = $('#inputBox');
+        if (qInput && !qInput.value.trim()) {
+          qInput.value = qPrompt.slice(0, 4000);
+          autoGrowInput();
+          updateComposerState();
+        }
+        try { history.replaceState(null, '', location.pathname + location.hash); } catch (ignored2) {}
+      }
+    } catch (ignored3) {}
     document.documentElement.setAttribute('data-as-ready', '1');
 
     // Keep conversations in step with the phone while the page stays open.

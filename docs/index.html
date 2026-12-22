@@ -1,59 +1,158 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#ffffff" />
-<title>AbyssSeek · AbyssSeek</title>
-<style>
-:root{--bg:#ffffff;--text:#333333;--muted:#8c8c8c;--link:#4183c4;--rule:#e7e7e7;--code:#f4f4f5}
-html.app-dark{--bg:#121213;--text:#E4E4E6;--muted:#8E8E92;--link:#6E9BFF;--rule:#2E2E31;--code:#1E1E1F}
-html.light{--bg:#ffffff;--text:#333333;--muted:#8c8c8c;--link:#4183c4;--rule:#e7e7e7;--code:#f4f4f5}
-html{font-size:16px;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
-body{margin:0;background:var(--bg);color:var(--text);
-font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-line-height:1.6}
-#write{max-width:860px;margin:0 auto;padding:30px 30px 100px;word-wrap:break-word;overflow-wrap:break-word}
-@media only screen and (min-width:1400px){#write{max-width:1024px}}
-@media only screen and (max-width:500px){#write{padding-left:20px;padding-right:20px}}
-h1,h2,h3,h4{font-weight:700;line-height:1.4;margin:1rem 0}
-h1{font-size:2.25em;line-height:1.2;text-align:center}
-h2{font-size:1.75em;line-height:1.225}
-h3{font-size:1.5em;line-height:1.43}
-p,ul,ol{margin:.6em 0}
-#write p{margin:1.05em 0}
-ul,ol{padding-left:30px}
-li{margin:.25em 0}
-a{color:var(--link);text-decoration:none}
-a u{text-decoration:underline}
-strong{font-weight:700}
-hr{height:2px;margin:16px 0;background:var(--rule);border:0}
-.meta{color:var(--muted)}
-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:2px 5px;border-radius:4px;font-size:.9em}
-table{border-collapse:collapse;width:100%;margin:1em 0;font-size:.95em}
-th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
-th{font-weight:700}
-blockquote{margin:20px 0;padding:10px 20px;border-left:5px solid var(--rule);color:var(--muted)}
-blockquote p{margin:0}
-.index-links{list-style:none;padding:0;margin:1.4em 0}
-.index-links li{margin:0;border-bottom:1px solid var(--rule)}
-.index-links a{display:block;padding:.95em 2px;color:var(--text);font-size:1.05em}
-.index-links a span{display:block;color:var(--muted);font-size:.82em;margin-top:2px}
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AbyssSeek · 探索未至之境</title>
+<meta name="description" content="AbyssSeek 官网。使用 AbyssSeek 网页版或下载 Android App，账号、对话与设置跨设备同步。">
+<meta name="theme-color" content="#eef3ff">
+<link rel="icon" type="image/png" href="assets/logo.png">
+<link rel="canonical" href="https://abyssseek.zh.kg/">
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem('abyss_site_theme_v1');
+    if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
+    var l = localStorage.getItem('abyss_site_lang_v1');
+    if (l === 'en') document.documentElement.lang = 'en';
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="site.css?v=1">
 </head>
-<body class="d-export">
-<div id="write">
-<h1 style="text-align:center">AbyssSeek</h1><p class="meta" style="text-align:center">AbyssSeek 渊索团队 · 本地优先的 AI 对话客户端</p><div style="text-align:center;margin:18px 0 6px"><a href="web.html" style="display:inline-flex;align-items:center;justify-content:center;min-width:220px;height:48px;padding:0 26px;border-radius:24px;background:#4d6bfe;color:#fff;font-weight:700;text-decoration:none">打开 AbyssSeek 网页版</a></div>
-<ul class="index-links">
-<li><a href="web.html">AbyssSeek 网页版<span>手机账号登录 · 手机 App 扫一扫授权 · 云端对话同步</span></a></li>
-<li><a href="terms.html">用户协议<span>服务内容、使用规范与责任限制</span></a></li>
-<li><a href="privacy.html">隐私政策<span>本地优先的数据处理说明</span></a></li>
-<li><a href="third-party.html">第三方信息共享清单<span>数据交互场景一览</span></a></li>
-<li><a href="personal-info.html">个人信息收集清单<span>收集范围与保存位置</span></a></li>
-<li><a href="permissions.html">应用权限<span>权限用途说明</span></a></li>
-<li><a href="help.html">帮助与反馈<span>使用说明与常见问题</span></a></li>
-</ul>
-<p class="meta" style="text-align:center">当前版本：1.2.0 (12)　·　支持 Android 6.0 及以上与网页版　·　内置 26 种语言</p>
+<body>
+<div class="ambient" aria-hidden="true">
+  <div class="ambient-grid"></div>
+  <div class="glow glow-a"></div>
+  <div class="glow glow-b"></div>
+  <div class="glow glow-c"></div>
 </div>
+
+<header class="site-header">
+  <a class="brand" href="./" aria-label="AbyssSeek">
+    <img class="brand-logo" src="assets/logo.png" width="36" height="36" alt="">
+    <span class="brand-name">AbyssSeek</span>
+  </a>
+  <nav class="site-nav" aria-label="主导航">
+    <a class="nav-link nav-web" href="chat/" data-i18n="navWeb">网页版</a>
+    <a class="nav-link nav-download" href="downloads/AbyssSeek-1.3.2.apk" download="AbyssSeek-1.3.2.apk" data-i18n="navDownload">下载 App</a>
+    <div class="lang-switch" role="group" aria-label="语言">
+      <button type="button" class="lang-btn is-active" data-lang="zh">中文</button>
+      <button type="button" class="lang-btn" data-lang="en">EN</button>
+    </div>
+    <button type="button" id="themeToggle" class="theme-btn" aria-label="切换明暗主题" data-i18n-aria="toggleTheme">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 14.2A8.6 8.6 0 0 1 9.8 3.4a8.8 8.8 0 1 0 10.8 10.8z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="heroTitle">
+    <a class="notice" href="help.html">
+      <span class="notice-spark" aria-hidden="true">✦</span>
+      <span data-i18n="notice">AbyssSeek 1.3.2 已发布 · 支持跨设备同步、设备管理与双重验证</span>
+      <span class="notice-arrow" aria-hidden="true">→</span>
+    </a>
+
+    <h1 id="heroTitle" data-i18n="heroTitle">探索未至之境</h1>
+    <p class="hero-sub" data-i18n="heroSub">AbyssSeek 网页版与 Android App，随时接续每一次对话</p>
+
+    <form class="ask-card" id="askForm" action="chat/" method="get">
+      <label class="sr-only" for="heroPrompt" data-i18n="inputLabel">输入内容</label>
+      <input id="heroPrompt" class="ask-input" name="prompt" type="text" maxlength="2000" autocomplete="off" placeholder="问点什么，一起探索…" data-i18n-ph="heroPh">
+      <div class="ask-footer">
+        <div class="ask-chips" aria-hidden="true">
+          <span class="ask-chip is-on">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.2-.6L3 21l1.7-4.8A8.2 8.2 0 0 1 3.6 11.5 8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg>
+            <span data-i18n="chipChat">网页版对话</span>
+          </span>
+          <span class="ask-chip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.5 1.4A3.8 3.8 0 0 1 17.5 18"/><path d="M9.5 14.5 12 12l2.5 2.5M12 12v5"/></svg>
+            <span data-i18n="chipSync">云端同步</span>
+          </span>
+        </div>
+        <button class="send-btn" type="submit" aria-label="开始对话" data-i18n-aria="sendAria">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+        </button>
+      </div>
+    </form>
+
+    <div class="quick-links">
+      <a class="quick-btn quick-primary" href="chat/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.2-.6L3 21l1.7-4.8A8.2 8.2 0 0 1 3.6 11.5 8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/></svg>
+        <span data-i18n="quickChat">开始网页版对话</span>
+      </a>
+      <a class="quick-btn" href="downloads/AbyssSeek-1.3.2.apk" download="AbyssSeek-1.3.2.apk">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 19.5h16"/></svg>
+        <span data-i18n="quickDownload">下载手机 App</span>
+      </a>
+      <a class="quick-btn" href="help.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.8-1.1 1.5v.4"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>
+        <span data-i18n="quickHelp">帮助与反馈</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="download-card" id="download" aria-labelledby="dlTitle">
+    <div class="dl-main">
+      <img class="dl-logo" src="assets/logo.png" width="64" height="64" alt="AbyssSeek">
+      <div>
+        <div class="dl-eyebrow" data-i18n="dlEyebrow">ANDROID APP</div>
+        <h2 id="dlTitle" data-i18n="dlTitle">下载 AbyssSeek 手机 App</h2>
+        <p class="dl-desc" data-i18n="dlDesc">与网页版共用同一账号，对话、头像与设置在手机和电脑之间实时同步。</p>
+      </div>
+    </div>
+    <div class="dl-side">
+      <a class="dl-btn" href="downloads/AbyssSeek-1.3.2.apk" download="AbyssSeek-1.3.2.apk">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 19.5h16"/></svg>
+        <span data-i18n="dlBtn">直接下载 APK</span>
+      </a>
+      <div class="dl-meta" data-i18n="dlMeta">最新版本 1.3.2 · 约 1.7 MB · Android 6.0 及以上 · 已签名</div>
+      <div class="dl-note" data-i18n="dlNote">直连最新安装包，点击即可下载</div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <a class="brand" href="./" aria-label="AbyssSeek">
+        <img class="brand-logo" src="assets/logo.png" width="36" height="36" alt="">
+        <span class="brand-name">AbyssSeek</span>
+      </a>
+      <p data-i18n="footerTagline">探索未至之境</p>
+    </div>
+    <div class="footer-cols">
+      <div class="footer-col">
+        <h3 data-i18n="footerProduct">产品</h3>
+        <a href="chat/" data-i18n="fWeb">网页版</a>
+        <a href="downloads/AbyssSeek-1.3.2.apk" download="AbyssSeek-1.3.2.apk" data-i18n="fDownload">下载 Android App</a>
+        <a href="help.html" data-i18n="fHelp">帮助与反馈</a>
+      </div>
+      <div class="footer-col">
+        <h3 data-i18n="footerLegal">协议与隐私</h3>
+        <a href="terms.html" data-i18n="fTerms">用户协议</a>
+        <a href="privacy.html" data-i18n="fPrivacy">隐私政策</a>
+        <a href="third-party.html" data-i18n="fThird">第三方信息共享清单</a>
+        <a href="personal-info.html" data-i18n="fPersonal">个人信息收集清单</a>
+        <a href="permissions.html" data-i18n="fPermissions">应用权限</a>
+      </div>
+      <div class="footer-col">
+        <h3 data-i18n="footerAbout">关于</h3>
+        <a href="mailto:et2416444244@outlook.com" data-i18n="fContact">联系团队</a>
+        <a href="https://github.com/ETQWFD/AbyssSeek" target="_blank" rel="noopener" data-i18n="fGithub">GitHub 仓库</a>
+        <span class="footer-static" data-i18n="fVersion">当前版本 1.3.2</span>
+      </div>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span data-i18n="copyright">© 2026 AbyssSeek 渊索团队. 保留所有权利。</span>
+    <span data-i18n="footerMeta">Android 6.0+ · 网页版 · 26 种语言</span>
+  </div>
+</footer>
+
+<script src="site.js?v=1"></script>
 </body>
 </html>
