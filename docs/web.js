@@ -250,7 +250,7 @@
         if (tries >= 8) { resolve(false); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'web/vendor/qrcode.min.js?retry=' + tries + '-' + Date.now();
+        s.src = 'web/vendor/qrcode.min.js?v=1303&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () {
           if (typeof window.qrcode === 'function') resolve(true);
