@@ -1166,7 +1166,7 @@ html[data-theme="light"] .modal-root{background:rgba(15,23,42,.32)!important}
 .tfa-input::placeholder{font-size:calc(14px * var(--font-scale));letter-spacing:0;font-weight:400}
 
 /* ============================================================
-   1.3.3 — 用户消息操作 / 修改弹窗 / GitHub 注册 / W10 加载过渡
+   1.3.4 — 用户消息操作 / 修改弹窗 / GitHub 注册 / W10 加载过渡
    ============================================================ */
 .msg.user .msg-body{
   display:flex!important;flex-direction:column!important;align-items:flex-end!important;
@@ -1218,3 +1218,64 @@ html[data-theme="light"] .btn.btn-github{
   box-shadow:0 8px 20px rgba(15,20,40,.18),inset 0 1px 0 rgba(255,255,255,.16)!important;
 }
 .btn.btn-github:hover{filter:brightness(1.14)}
+
+/* ================= 1.3.4：设置页、GitHub 绑定与 W10 加载动画完善 ================= */
+.w10-spinner .w10-dots{
+  transform-box:view-box;transform-origin:24px 24px;will-change:transform;
+  animation:w10Spin 1.2s linear infinite;
+}
+/* 即使系统开启“减少动态效果”，加载指示仍保持旋转，避免看起来卡死 */
+@media (prefers-reduced-motion: reduce){
+  .w10-spinner .w10-dots{animation:w10Spin 1.2s linear infinite!important}
+}
+.qr-transition-spin{width:60px!important;height:60px!important;margin:-30px 0 0 -30px!important}
+.loading-spinner{width:38px!important;height:38px!important}
+.gh-spinner{width:46px!important;height:46px!important;margin:15px auto 8px!important}
+
+.settings-scroll .settings-profile{
+  background:var(--card)!important;border:1px solid var(--line)!important;border-radius:16px!important;
+  padding:14px 14px!important;margin:8px 0 2px!important;
+}
+.settings-scroll .settings-section{
+  font-size:calc(11.5px * var(--font-scale))!important;color:var(--dim)!important;font-weight:600!important;
+  letter-spacing:.4px;padding:14px 6px 6px!important;
+}
+.settings-scroll .settings-group{
+  background:var(--card)!important;border:1px solid var(--line)!important;border-radius:14px!important;
+  overflow:hidden;margin:0 0 4px!important;box-shadow:0 1px 2px rgba(15,23,42,.03)!important;
+}
+html[data-theme="light"] .settings-scroll .settings-group{box-shadow:0 1px 3px rgba(15,23,42,.04)!important}
+.settings-scroll .srow{min-height:50px!important;padding:10px 14px!important;border-radius:0!important;gap:12px!important}
+.settings-scroll .srow:hover{background:var(--hover)!important}
+.settings-scroll .srow+.srow{border-top:1px solid var(--line)!important}
+.settings-scroll .srow svg{flex:none}
+.srow[data-set="github"] svg{color:#24292f!important}
+html[data-theme="dark"] .srow[data-set="github"] svg{color:#e8ebf4!important}
+.settings-scroll .srow .sval{max-width:52%!important}
+
+.gh-bind-card{width:min(380px,100%)!important}
+.gh-account-pill{
+  display:inline-flex;align-items:center;justify-content:center;padding:5px 14px;border-radius:999px;
+  background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);
+  font-weight:700;font-size:14px;line-height:1.4;
+}
+.gh-bind-note{font-size:13px;color:var(--text-2);line-height:1.7;text-align:center;padding:14px 26px 2px}
+.gh-bind-email{font-size:12.5px;color:var(--faint);text-align:center;padding:5px 26px 0}
+.gh-unbind-btn{color:var(--danger)!important;border-color:color-mix(in srgb,var(--danger) 28%,transparent)!important;background:transparent!important}
+.gh-unbind-btn:hover{background:color-mix(in srgb,var(--danger) 8%,transparent)!important}
+.gh-register-form{padding:0 6px 2px}
+.gh-register-form .field-label{text-align:left;margin:12px 2px 7px;font-size:12.5px;color:var(--dim)}
+.gh-register-form .field{width:100%}
+.gh-register-hint{text-align:left;margin:10px 2px 0}
+.gh-register-form .gh-actions{padding:14px 0 2px}
+.gh-register-form .gh-actions .btn{width:100%}
+.gh-actions .btn-primary{background:var(--accent)!important;color:#fff!important;border-color:transparent!important}
+.gh-actions .btn-primary:hover{background:var(--accent-2)!important;filter:none!important}
+
+.msg.user .user-actions{gap:5px!important;opacity:.92!important}
+.msg.user .user-actions .act-btn{
+  height:28px!important;padding:4px 10px!important;border-radius:999px!important;
+  background:var(--card-2)!important;border:1px solid var(--line)!important;color:var(--text-2)!important;
+  font-size:calc(12px * var(--font-scale))!important;
+}
+.msg.user .user-actions .act-btn:hover{background:var(--hover)!important;color:var(--text)!important;border-color:var(--line-strong)!important}

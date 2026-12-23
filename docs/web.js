@@ -16,7 +16,7 @@
   var CLOUD_PASS = 'AbyssSeek-WebVault-v1|YuanSuo|2026';
   var CFG = { owner: 'ETQWFD', repo: 'AbyssSeek-Cloud', branch: 'main', token: '' };
   var QR_TTL = 120000;
-  var APP_VERSION = '1.3.3';
+  var APP_VERSION = '1.3.4';
   var GH_OWNER = 'ETQWFD', GH_REPO = 'AbyssSeek', GH_WORKFLOW = 'gh-login.yml';
   var W10_SPINNER_SVG = '<svg class="w10-spinner" viewBox="0 0 48 48" aria-hidden="true"><g class="w10-dots"><circle cx="24" cy="6.2" r="3.3" opacity="1"/><circle cx="39.4" cy="15.1" r="3" opacity=".78"/><circle cx="39.4" cy="32.9" r="2.65" opacity=".58"/><circle cx="24" cy="41.8" r="2.3" opacity=".4"/><circle cx="8.6" cy="32.9" r="1.95" opacity=".26"/><circle cx="8.6" cy="15.1" r="1.6" opacity=".14"/></g></svg>';
   var FALLBACK_CODES = ['zh-CN','zh-Hant','en-US','ja','ko','es','fr','de','it','pt-BR','ru','uk','pl','nl','tr','ar','fa','he','hi','bn','th','vi','id','ms','az','ka'];
@@ -196,7 +196,7 @@
         if (tries >= 8) { resolve(); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'cloud-web.js?v=1304&retry=' + tries + '-' + Date.now();
+        s.src = 'cloud-web.js?v=1305&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () {
           if (window.__AS_CLOUD_SEALED__) resolve();
@@ -229,7 +229,7 @@
         if (tries >= 8) { resolve(false); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'web/i18n.js?v=1304&retry=' + tries + '-' + Date.now();
+        s.src = 'web/i18n.js?v=1305&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () { if (!done()) setTimeout(attempt, 400); };
         s.onerror = function () {
@@ -251,7 +251,7 @@
         if (tries >= 8) { resolve(false); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'web/vendor/qrcode.min.js?v=1304&retry=' + tries + '-' + Date.now();
+        s.src = 'web/vendor/qrcode.min.js?v=1305&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () {
           if (typeof window.qrcode === 'function') resolve(true);
@@ -273,7 +273,7 @@
         var n = Number(img.getAttribute('data-logo-retry') || '0');
         if (n >= 3) return;
         img.setAttribute('data-logo-retry', String(n + 1));
-        setTimeout(function () { img.src = 'assets/logo.png?v=1304&r=' + Date.now(); }, 650 * (n + 1));
+        setTimeout(function () { img.src = 'assets/logo.png?v=1305&r=' + Date.now(); }, 650 * (n + 1));
       });
     });
   }
@@ -915,7 +915,8 @@
     update: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7.6 8.4L12 4l4.4 4.4M4.6 20h14.8"/></svg>',
     image: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="4.6" width="16.8" height="14.8" rx="2.4"/><circle cx="8.8" cy="9.6" r="1.5"/><path d="M4.4 17l4.8-4.4 3.4 3 2.6-2.3 4.4 4"/></svg>',
     phone: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6.4" y="2.8" width="11.2" height="18.4" rx="2.4"/><path d="M10.4 18.2h3.2"/></svg>',
-    shield: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2l7.2 2.6v5.4c0 4.4-3 7.4-7.2 9.6-4.2-2.2-7.2-5.2-7.2-9.6V5.8z"/><path d="M9 12.2l2.2 2.2 4-4"/></svg>'
+    shield: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2l7.2 2.6v5.4c0 4.4-3 7.4-7.2 9.6-4.2-2.2-7.2-5.2-7.2-9.6V5.8z"/><path d="M9 12.2l2.2 2.2 4-4"/></svg>',
+    github: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2.2a9.8 9.8 0 0 0-3.1 19.1c.5.1.7-.2.7-.5v-1.9c-2.7.6-3.3-1.1-3.3-1.1-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.8.8.1-.6.3-1.1.6-1.3-2.2-.3-4.5-1.1-4.5-4.8 0-1.1.4-1.9 1-2.6-.1-.3-.4-1.3.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.3.2 2.3.1 2.6.6.7 1 1.5 1 2.6 0 3.7-2.3 4.5-4.5 4.8.4.3.7.9.7 1.8v2.7c0 .3.2.6.7.5A9.8 9.8 0 0 0 12 2.2z"/></svg>'
   };
 
   function choiceDialog(opts) {
@@ -1214,8 +1215,11 @@
    *  GitHub 登录（GitHub 设备授权流 + Actions 中继，无需手动配置令牌）
    * ================================================================ */
   function ghDismiss() {
+    var wasBind = !!(state.gh && state.gh.mode === 'bind') || !!state.ghReturnSettings;
+    if (wasBind) state.ghReturnSettings = false;
     stopGithubLogin(true);
     closeModal();
+    if (wasBind && state.account) openSettings();
   }
   function stopGithubLogin(deleteRemote) {
     var g = state.gh;
@@ -1255,6 +1259,83 @@
       await cloudPut(path, JSON.stringify(o, null, 2) + '\n', 'sync github profile ' + email, d ? d.sha : null);
     } catch (ignored) {}
   }
+  async function bindGithubToCurrentAccount(gh) {
+    if (!gh || !gh.login) throw new Error(t('登录失败'));
+    if (!state.account) throw new Error(t('账号不存在，请重新登录'));
+    var email = normalizeEmail(state.account.email);
+    var lastErr = null;
+    for (var attempt = 0; attempt < 5; attempt++) {
+      try {
+        var d = await cloudGet('accounts.json');
+        var arr = [];
+        if (d && d.text && d.text.trim()) {
+          try { arr = JSON.parse(d.text); } catch (ignored) { arr = []; }
+        }
+        if (!Array.isArray(arr)) arr = [];
+        var acc = findAccount(arr, email);
+        if (!acc) throw new Error(t('账号不存在，请重新登录'));
+        var blocked = accountBlocked(acc);
+        if (blocked) throw new Error(blocked);
+        var existing = findGithubAccount(arr, gh);
+        if (existing && normalizeEmail(existing.email) !== email) {
+          throw new Error(t('该 GitHub 账号已绑定其他 AbyssSeek 账号'));
+        }
+        acc.github = gh.login;
+        acc.githubId = String(gh.id || '');
+        acc.githubName = gh.name || '';
+        acc.githubAvatar = gh.avatarUrl || '';
+        acc.updatedAt = Date.now();
+        await cloudPut('accounts.json', JSON.stringify(arr, null, 2) + '\n', 'bind github ' + email, d ? d.sha : null);
+        await syncGithubProfileFields(email, gh);
+        return acc;
+      } catch (e) {
+        lastErr = e;
+        if (e && (e.status === 409 || e.status === 422)) { await sleep(280 * (attempt + 1)); continue; }
+        throw e;
+      }
+    }
+    throw lastErr || new Error(t('绑定失败，请重试'));
+  }
+
+  async function unbindGithubFromCurrentAccount() {
+    if (!state.account) throw new Error(t('账号不存在，请重新登录'));
+    var email = normalizeEmail(state.account.email);
+    var lastErr = null;
+    for (var attempt = 0; attempt < 5; attempt++) {
+      try {
+        var d = await cloudGet('accounts.json');
+        var arr = [];
+        if (d && d.text && d.text.trim()) {
+          try { arr = JSON.parse(d.text); } catch (ignored) { arr = []; }
+        }
+        if (!Array.isArray(arr)) arr = [];
+        var acc = findAccount(arr, email);
+        if (!acc) throw new Error(t('账号不存在，请重新登录'));
+        acc.github = '';
+        acc.githubId = '';
+        acc.githubName = '';
+        acc.githubAvatar = '';
+        acc.updatedAt = Date.now();
+        await cloudPut('accounts.json', JSON.stringify(arr, null, 2) + '\n', 'unbind github ' + email, d ? d.sha : null);
+        try {
+          var pd = await cloudGet('users/' + email + '/profile.json');
+          var po = (pd && pd.text) ? JSON.parse(pd.text) : null;
+          if (po) {
+            po.github = ''; po.githubId = ''; po.githubName = ''; po.githubAvatar = '';
+            po.updatedAt = Date.now();
+            await cloudPut('users/' + email + '/profile.json', JSON.stringify(po, null, 2) + '\n', 'unbind github profile ' + email, pd ? pd.sha : null);
+          }
+        } catch (ignored) {}
+        return;
+      } catch (e) {
+        lastErr = e;
+        if (e && (e.status === 409 || e.status === 422)) { await sleep(280 * (attempt + 1)); continue; }
+        throw e;
+      }
+    }
+    throw lastErr || new Error(t('操作失败，请重试'));
+  }
+
   async function registerOrBindGithubAccount(gh, email, password) {
     if (!gh || !gh.login) throw new Error(t('登录失败'));
     var lastErr = null;
@@ -1340,21 +1421,23 @@
   }
   function renderGithubDialog(kind, data) {
     data = data || {};
+    var ghMode = data.mode === 'bind' ? 'bind' : 'login';
+    var ghTitle = ghMode === 'bind' ? t('绑定 GitHub') : t('GitHub 登录');
     var body = '';
     var closeX = '<button type="button" class="modal-close-x" id="ghClose" aria-label="' + esc(t('关闭')) + '">×</button>';
     if (kind === 'loading' || kind === 'verifying') {
       body = '<div class="gh-head">' +
           '<div class="gh-badge">' + GH_ICON_SVG + '</div>' +
-          '<div class="gh-title">' + esc(t('GitHub 登录')) + '</div>' +
+          '<div class="gh-title">' + esc(ghTitle) + '</div>' +
         '</div>' +
-        '<div class="gh-status">' + esc(kind === 'verifying' ? t('正在校验 GitHub 授权…') : t('正在连接 GitHub…')) + '</div>' +
+        '<div class="gh-status">' + esc(kind === 'verifying' ? (ghMode === 'bind' ? t('正在绑定 GitHub…') : t('正在校验 GitHub 授权…')) : t('正在连接 GitHub…')) + '</div>' +
         W10_SPINNER_SVG.replace('class="w10-spinner"', 'class="w10-spinner gh-spinner"') +
         '<div class="gh-actions"><button type="button" class="btn btn-ghost" id="ghCancel">' + esc(t('取消')) + '</button></div>';
     } else if (kind === 'code') {
       var code = data.userCode || '';
       body = '<div class="gh-head">' +
           '<div class="gh-badge">' + GH_ICON_SVG + '</div>' +
-          '<div class="gh-title">' + esc(t('GitHub 登录')) + '</div>' +
+          '<div class="gh-title">' + esc(ghTitle) + '</div>' +
           '<div class="gh-status">' + esc(t('在 GitHub 输入下面的授权码')) + '</div>' +
         '</div>' +
         '<div class="gh-code-box"><div class="gh-code" id="ghCode">' + esc(code) + '</div></div>' +
@@ -1386,7 +1469,7 @@
     } else {
       body = '<div class="gh-head">' +
           '<div class="gh-badge">' + GH_ICON_SVG + '</div>' +
-          '<div class="gh-title">' + esc(t('GitHub 登录')) + '</div>' +
+          '<div class="gh-title">' + esc(ghTitle) + '</div>' +
         '</div>' +
         '<div class="gh-error">' + esc(data.message || t('登录失败')) + '</div>' +
         '<div class="gh-actions">' +
@@ -1396,12 +1479,11 @@
     }
     var root = openModal('<div class="modal-card gh-card rel">' + closeX + body + '</div>', { dismissible: false });
     root.onclick = function (e) { if (e.target === root) ghDismiss(); };
-    var closeBtn = $('#ghClose');
-    if (closeBtn) closeBtn.addEventListener('click', ghDismiss);
+    $$('#ghClose').forEach(function (b) { b.addEventListener('click', ghDismiss); });
     var cancelBtn = $('#ghCancel');
     if (cancelBtn) cancelBtn.addEventListener('click', ghDismiss);
     var retryBtn = $('#ghRetry');
-    if (retryBtn) retryBtn.addEventListener('click', function () { startGithubLogin(); });
+    if (retryBtn) retryBtn.addEventListener('click', function () { startGithubLogin(ghMode); });
     var emailBtn = $('#ghUseEmail');
     if (emailBtn) emailBtn.addEventListener('click', function () { ghDismiss(); showView('email'); setTimeout(function () { $('#emailInput').focus(); }, 80); });
     var openBtn = $('#ghOpen');
@@ -1464,14 +1546,16 @@
     var ss = String(sec % 60).padStart(2, '0');
     el.textContent = mm + ':' + ss;
   }
-  async function startGithubLogin() {
+  async function startGithubLogin(mode) {
+    mode = mode === 'bind' ? 'bind' : 'login';
     if (state.loginBusy) return;
     if (!cloudReady()) { showCloudUnavailable(); return; }
     stopGithubLogin(true);
     state.loginBusy = true;
-    var g = { alive: true, sid: randomHex(16), sha: '', doc: null, lastStatus: '', polling: false, handled: false, pollTimer: 0, tickTimer: 0, startedAt: Date.now() };
+    state.ghReturnSettings = mode === 'bind';
+    var g = { alive: true, mode: mode, sid: randomHex(16), sha: '', doc: null, lastStatus: '', polling: false, handled: false, pollTimer: 0, tickTimer: 0, startedAt: Date.now() };
     state.gh = g;
-    renderGithubDialog('loading');
+    renderGithubDialog('loading', { mode: mode });
     try {
       var res = await fetch('https://api.github.com/repos/' + GH_OWNER + '/' + GH_REPO + '/actions/workflows/' + GH_WORKFLOW + '/dispatches', {
         method: 'POST',
@@ -1494,7 +1578,7 @@
     } catch (e) {
       if (!g.alive) return;
       stopGithubLogin(true);
-      renderGithubDialog('error', { message: t('无法启动 GitHub 登录：') + ((e && e.message) || t('网络错误')) });
+      renderGithubDialog('error', { message: t('无法启动 GitHub 登录：') + ((e && e.message) || t('网络错误')), mode: g.mode });
     }
   }
   async function pollGithubLogin(g) {
@@ -1507,7 +1591,7 @@
         if (Date.now() - (g.startedAt || 0) > 60000) {
           clearTimeout(g.pollTimer); clearInterval(g.tickTimer);
           stopGithubLogin(false);
-          renderGithubDialog('error', { message: t('无法启动 GitHub 登录：GitHub Actions 无响应') });
+          renderGithubDialog('error', { message: t('无法启动 GitHub 登录：GitHub Actions 无响应'), mode: g.mode });
         }
         return;
       }
@@ -1520,7 +1604,7 @@
         if (obj.userCode) {
           if (g.lastStatus !== 'code') {
             g.lastStatus = 'code';
-            renderGithubDialog('code', obj);
+            renderGithubDialog('code', { userCode: obj.userCode, verificationUri: obj.verificationUri, expiresAt: obj.expiresAt, mode: g.mode });
           } else {
             updateGhExpire(obj);
           }
@@ -1528,22 +1612,22 @@
         if (obj.expiresAt && Date.now() > Number(obj.expiresAt)) {
           clearTimeout(g.pollTimer); clearInterval(g.tickTimer);
           stopGithubLogin(false);
-          renderGithubDialog('error', { message: t('GitHub 授权已过期，请重试') });
+          renderGithubDialog('error', { message: t('GitHub 授权已过期，请重试'), mode: g.mode });
         }
       } else if (st === 'scanned') {
-        if (g.lastStatus !== 'code') { g.lastStatus = 'code'; renderGithubDialog('code', obj); }
+        if (g.lastStatus !== 'code') { g.lastStatus = 'code'; renderGithubDialog('code', { userCode: obj.userCode, verificationUri: obj.verificationUri, expiresAt: obj.expiresAt, mode: g.mode }); }
       } else if (st === 'authorized') {
         if (g.handled) return;
         g.handled = true;
         clearTimeout(g.pollTimer); clearInterval(g.tickTimer);
-        if (g.lastStatus !== 'verifying') { g.lastStatus = 'verifying'; renderGithubDialog('verifying', obj); }
+        if (g.lastStatus !== 'verifying') { g.lastStatus = 'verifying'; renderGithubDialog('verifying', { mode: g.mode }); }
         await finishGithubLogin(g, obj);
         return;
       } else if (st === 'denied' || st === 'expired' || st === 'error') {
         clearTimeout(g.pollTimer); clearInterval(g.tickTimer);
         stopGithubLogin(false);
         var errMsg = st === 'denied' ? t('GitHub 授权已取消') : (st === 'expired' ? t('GitHub 授权已过期，请重试') : (obj.message || t('网络错误')));
-        renderGithubDialog('error', { message: errMsg });
+        renderGithubDialog('error', { message: errMsg, mode: g.mode });
         return;
       }
     } catch (e) {
@@ -1607,6 +1691,47 @@
       if (e.key === 'Enter') { e.preventDefault(); submit(); }
     });
   }
+  function openGithubBoundDialog(login) {
+    if (!state.account) return;
+    openModal(
+      '<div class="modal-card gh-card gh-bind-card rel">' +
+        '<button type="button" class="modal-close-x" data-close-modal aria-label="' + esc(t('关闭')) + '">×</button>' +
+        '<div class="gh-head">' +
+          '<div class="gh-badge">' + GH_ICON_SVG + '</div>' +
+          '<div class="gh-title">' + esc(t('GitHub 绑定')) + '</div>' +
+          '<div class="gh-account-pill">@' + esc(login) + '</div>' +
+        '</div>' +
+        '<div class="gh-bind-note">' + esc(t('已绑定 GitHub 账号，可直接用该账号登录 AbyssSeek。')) + '</div>' +
+        '<div class="gh-bind-email">' + esc(state.account.email || '') + '</div>' +
+        '<div class="gh-actions">' +
+          '<button type="button" class="btn btn-primary" data-close-modal>' + esc(t('完成')) + '</button>' +
+          '<button type="button" class="btn btn-ghost gh-unbind-btn" id="ghUnbindBtn">' + esc(t('解除绑定')) + '</button>' +
+        '</div>' +
+      '</div>',
+      { dismissible: true, returnToSettings: true }
+    );
+    var btn = $('#ghUnbindBtn');
+    if (btn) btn.addEventListener('click', async function () {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = t('正在解除绑定…');
+      try {
+        await unbindGithubFromCurrentAccount();
+        state.account.github = '';
+        state.account.githubId = '';
+        state.account.githubName = '';
+        state.account.githubAvatar = '';
+        saveSessionLocal();
+        toast(t('已解除 GitHub 绑定'));
+        openSettings();
+      } catch (e) {
+        toast((e && e.message) ? e.message : t('操作失败，请重试'));
+        btn.disabled = false;
+        btn.textContent = t('解除绑定');
+      }
+    });
+  }
+
   async function finishGithubLogin(g, obj) {
     var login = String(obj.login || '').trim();
     try {
@@ -1618,6 +1743,25 @@
         email: normalizeEmail(obj.email || ''),
         avatarUrl: String(obj.avatarUrl || '')
       };
+      if (g && g.mode === 'bind') {
+        if (g.sid && g.sha) {
+          var bsid = g.sid, bsha = g.sha;
+          setTimeout(function () { cloudDelete('ghlogins/' + bsid + '.json', 'cleanup github login session', bsha); }, 30);
+        }
+        stopGithubLogin(false);
+        state.loginBusy = false;
+        var bound = await bindGithubToCurrentAccount(gh);
+        state.account.github = bound.github || gh.login;
+        state.account.githubId = String(bound.githubId || gh.id || '');
+        state.account.githubName = bound.githubName || gh.name || '';
+        state.account.githubAvatar = bound.githubAvatar || gh.avatarUrl || '';
+        saveSessionLocal();
+        state.ghReturnSettings = false;
+        closeModal();
+        toast(t('GitHub 绑定成功') + ' · @' + (bound.github || gh.login));
+        openSettings();
+        return;
+      }
       var arr = await readAccounts();
       var acc = findGithubAccount(arr, gh);
       if (!acc) {
@@ -1648,8 +1792,9 @@
       enterApp(session);
       toast(t('GitHub 登录成功') + ' · ' + session.nickname);
     } catch (e) {
+      var failMode = g && g.mode === 'bind' ? 'bind' : 'login';
       stopGithubLogin(true);
-      renderGithubDialog('error', { message: (e && e.message) ? e.message : t('登录失败') });
+      renderGithubDialog('error', { message: (e && e.message) ? e.message : (failMode === 'bind' ? t('绑定失败，请重试') : t('登录失败')), mode: failMode });
     }
   }
 
@@ -2888,19 +3033,10 @@
         var label = nextText || t('图片');
         conv.title = label.length > 18 ? label.slice(0, 18) + '…' : label;
       }
-      var next = conv.msgs[idx + 1];
-      if (next && next.role === 'assistant') {
-        next.text = waitingReply();
-        next.reason = '';
-        next.img = '';
-        next.stopped = false;
-        next.thinkSec = 0;
-        next.error = false;
-        next.ts = now + 1;
-        conv.updated = next.ts;
-      } else {
-        conv.updated = now;
-      }
+      // 修改消息等价于在原位置重新发送：保留此条用户消息并截断其后的旧回复，再追加新的回复占位。
+      conv.msgs = conv.msgs.slice(0, idx + 1);
+      conv.msgs.push(normMsg({ role: 'assistant', text: waitingReply(), ts: now + 1 }));
+      conv.updated = now + 1;
       closeModal();
       saveLocalChats();
       renderConvList();
@@ -3127,7 +3263,7 @@
           '<div class="settings-section">' + esc(t('账户')) + '</div>' +
           '<div class="settings-group">' +
             '<button type="button" class="srow" data-set="account">' + ICON.person + '<span class="slabel">' + esc(t('账号管理')) + '</span>' + ICON.chev + '</button>' +
-            '<button type="button" class="srow" data-set="devices">' + ICON.phone + '<span class="slabel">' + esc(t('已登录的设备')) + '</span>' + ICON.chev + '</button>' +
+            '<button type="button" class="srow" data-set="github">' + ICON.github + '<span class="slabel">' + esc(t('GitHub 绑定')) + '</span><span class="sval" id="ghBindVal">' + esc(state.account.github ? '@' + state.account.github : t('未绑定')) + '</span>' + ICON.chev + '</button>' +
             '<button type="button" class="srow" data-set="twofa">' + ICON.shield + '<span class="slabel">' + esc(t('双重验证')) + '</span><span class="sval" id="twoFaVal">' + esc(state.twoFactorEnabled ? t('已开启') : t('未开启')) + '</span>' + ICON.chev + '</button>' +
             '<button type="button" class="srow" data-set="avatar">' + ICON.image + '<span class="slabel">' + esc(t('QQ 头像')) + '</span><span class="sval">' + esc(state.account.qq || t('默认头像')) + '</span>' + ICON.chev + '</button>' +
             '<button type="button" class="srow" data-set="data">' + ICON.storage + '<span class="slabel">' + esc(t('数据管理')) + '</span>' + ICON.chev + '</button>' +
@@ -3160,7 +3296,7 @@
       b.addEventListener('click', function () {
         var which = b.dataset.set;
         if (which === 'account') { closeModal(); openAccountDialog(true); }
-        else if (which === 'devices') { closeModal(); openDevicesDialog(true); }
+        else if (which === 'github') { closeModal(); if (state.account.github) openGithubBoundDialog(state.account.github); else startGithubLogin('bind'); }
         else if (which === 'twofa') { closeModal(); openTwoFactorDialog(true); }
         else if (which === 'avatar') { closeModal(); openAvatarDialog(true); }
         else if (which === 'data') { closeModal(); openDataDialog(true); }
@@ -3182,114 +3318,13 @@
       state.twoFactorEnabled = !!(acc.twoFactorEnabled && acc.totpSecret);
       var el = $('#twoFaVal');
       if (el) el.textContent = state.twoFactorEnabled ? t('已开启') : t('未开启');
+      state.account.github = acc.github || '';
+      state.account.githubId = acc.githubId || '';
+      state.account.githubName = acc.githubName || '';
+      state.account.githubAvatar = acc.githubAvatar || '';
+      var ghEl = $('#ghBindVal');
+      if (ghEl) ghEl.textContent = state.account.github ? '@' + state.account.github : t('未绑定');
     } catch (e) {}
-  }
-
-  function deviceCardHtml(s) {
-    var isWeb = s.kind === 'web';
-    var kind = isWeb ? t('网页浏览器') : t('手机 APP');
-    var current = !!(state.account && s._id && s._id === state.account.sid);
-    var name = s.deviceName || s.device || t('未知设备');
-    var region = s.region || s.location || t('未知地区');
-    var rows = '';
-    if (isWeb) {
-      rows += '<div class="device-meta-row"><span>' + esc(t('浏览器')) + '</span><span>' + esc(s.browser || '—') + '</span></div>';
-    }
-    if (s.os) rows += '<div class="device-meta-row"><span>' + esc(t('系统')) + '</span><span>' + esc(s.os) + '</span></div>';
-    rows += '<div class="device-meta-row"><span>' + esc(t('所在地区')) + '</span><span>' + esc(region) + '</span></div>';
-    if (s.ip) rows += '<div class="device-meta-row"><span>' + esc(t('IP 地址')) + '</span><span>' + esc(s.ip) + '</span></div>';
-    rows += '<div class="device-meta-row"><span>' + esc(t('登录时间')) + '</span><span>' + esc(s.createdAt ? formatDate(s.createdAt) : '—') + '</span></div>';
-    rows += '<div class="device-meta-row"><span>' + esc(t('最近活动')) + '</span><span>' + esc(s.lastSeen ? formatDate(s.lastSeen) : '—') + '</span></div>';
-    return '<div class="device-card">' +
-      '<div class="device-head"><span class="device-kind">' + esc(kind) + '</span>' +
-        (current ? '<span class="device-current">' + esc(t('当前设备')) + '</span>' : '') + '</div>' +
-      '<div class="device-name">' + esc(name) + '</div>' +
-      '<div class="device-meta">' + rows + '</div>' +
-      (current
-        ? '<div class="device-self">' + esc(t('当前设备，如需退出请使用退出登录')) + '</div>'
-        : '<button type="button" class="device-out" data-revoke="' + esc(s._id) + '">' + esc(t('退出设备')) + '</button>') +
-    '</div>';
-  }
-
-  function openDevicesDialog(fromSettings) {
-    if (!state.account) return;
-    var email = normalizeEmail(state.account.email);
-    openModal(
-      '<div class="modal-card rel device-modal">' +
-        '<button type="button" class="modal-close-x" data-close-modal aria-label="' + esc(t('关闭')) + '">×</button>' +
-        '<div class="modal-title">' + esc(t('已登录的设备')) + '</div>' +
-        '<div class="modal-body">' +
-          '<p class="device-desc">' + esc(t('查看已登录该账号的手机 App 和网页浏览器。发现不认识的设备，可立即将其退出登录。')) + '</p>' +
-          '<div id="devicesBody" class="devices-body"><div class="devices-loading">' + esc(t('正在加载...')) + '</div></div>' +
-        '</div>' +
-        '<div class="modal-actions"><button type="button" style="border-left:none" data-close-modal>' + esc(t('关闭')) + '</button></div>' +
-      '</div>',
-      { dismissible: true, returnToSettings: !!fromSettings }
-    );
-    loadWebDevices(email, fromSettings);
-  }
-
-  async function loadWebDevices(email, fromSettings) {
-    var body = $('#devicesBody');
-    if (!body) return;
-    body.innerHTML = '<div class="devices-loading">' + esc(t('正在加载...')) + '</div>';
-    try {
-      var rows = await listAccountSessions(email);
-      rows.sort(function (a, b) {
-        var ca = a._id === (state.account && state.account.sid);
-        var cb = b._id === (state.account && state.account.sid);
-        if (ca !== cb) return ca ? -1 : 1;
-        return (b.lastSeen || b.createdAt || 0) - (a.lastSeen || a.createdAt || 0);
-      });
-      if (!document.getElementById('devicesBody')) return;
-      if (!rows.length) {
-        body.innerHTML = '<div class="devices-empty">' + esc(t('暂无其他已登录设备')) + '</div>';
-        return;
-      }
-      var map = {};
-      body.innerHTML = rows.map(function (s) { map[s._id] = s; return deviceCardHtml(s); }).join('');
-      body.onclick = function (e) {
-        var b = e.target.closest ? e.target.closest('[data-revoke]') : null;
-        if (!b) return;
-        var id = b.getAttribute('data-revoke');
-        if (!id || !map[id]) return;
-        showRevokeDeviceConfirm(email, id, map[id], fromSettings);
-      };
-    } catch (e) {
-      if (!document.getElementById('devicesBody')) return;
-      body.innerHTML = '<div class="devices-error">' + esc(t('加载失败，请重试')) + '</div>' +
-        '<button type="button" class="btn btn-soft device-retry" data-retry-devices>' + esc(t('重新加载')) + '</button>';
-      var retry = $('[data-retry-devices]', body);
-      if (retry) retry.addEventListener('click', function () { loadWebDevices(email, fromSettings); });
-    }
-  }
-
-  function showRevokeDeviceConfirm(email, sid, session, fromSettings) {
-    var name = (session && (session.deviceName || session.device)) || t('未知设备');
-    openModal(
-      '<div class="modal-card rel">' +
-        '<div class="modal-title">' + esc(t('退出设备？')) + '</div>' +
-        '<div class="modal-body">' +
-          '<p class="tfa-hint">' + esc(t('退出后，该设备将立即退出登录，需要重新登录才能使用。')) + '</p>' +
-          '<div class="revoke-device-name">' + esc(name) + '</div>' +
-        '</div>' +
-        '<div class="modal-actions">' +
-          '<button type="button" class="plain" id="revokeCancel">' + esc(t('取消')) + '</button>' +
-          '<button type="button" class="danger" id="revokeConfirm">' + esc(t('退出设备')) + '</button>' +
-        '</div>' +
-      '</div>',
-      { dismissible: true, returnToSettings: !!fromSettings }
-    );
-    $('#revokeCancel').addEventListener('click', function () { openDevicesDialog(fromSettings); });
-    $('#revokeConfirm').addEventListener('click', async function () {
-      var btn = this;
-      btn.disabled = true;
-      btn.textContent = t('正在退出设备…');
-      var by = 'web:' + (state.account ? state.account.sid : '');
-      var ok = await revokeWebSessionById(email, sid, by);
-      toast(ok ? t('设备已退出登录') : t('操作失败，请重试'));
-      openDevicesDialog(fromSettings);
-    });
   }
 
   async function openTwoFactorDialog(fromSettings) {
