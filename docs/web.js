@@ -16,7 +16,7 @@
   var CLOUD_PASS = 'AbyssSeek-WebVault-v1|YuanSuo|2026';
   var CFG = { owner: 'ETQWFD', repo: 'AbyssSeek-Cloud', branch: 'main', token: '' };
   var QR_TTL = 120000;
-  var APP_VERSION = '1.3.4';
+  var APP_VERSION = '1.3.5';
   var GH_OWNER = 'ETQWFD', GH_REPO = 'AbyssSeek', GH_WORKFLOW = 'gh-login.yml';
   var W10_SPINNER_SVG = '<svg class="w10-spinner" viewBox="0 0 48 48" aria-hidden="true"><g class="w10-dots"><circle cx="24" cy="6.2" r="3.3" opacity="1"/><circle cx="39.4" cy="15.1" r="3" opacity=".78"/><circle cx="39.4" cy="32.9" r="2.65" opacity=".58"/><circle cx="24" cy="41.8" r="2.3" opacity=".4"/><circle cx="8.6" cy="32.9" r="1.95" opacity=".26"/><circle cx="8.6" cy="15.1" r="1.6" opacity=".14"/></g></svg>';
   var FALLBACK_CODES = ['zh-CN','zh-Hant','en-US','ja','ko','es','fr','de','it','pt-BR','ru','uk','pl','nl','tr','ar','fa','he','hi','bn','th','vi','id','ms','az','ka'];
@@ -196,7 +196,7 @@
         if (tries >= 8) { resolve(); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'cloud-web.js?v=1305&retry=' + tries + '-' + Date.now();
+        s.src = 'cloud-web.js?v=1306&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () {
           if (window.__AS_CLOUD_SEALED__) resolve();
@@ -229,7 +229,7 @@
         if (tries >= 8) { resolve(false); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'web/i18n.js?v=1305&retry=' + tries + '-' + Date.now();
+        s.src = 'web/i18n.js?v=1306&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () { if (!done()) setTimeout(attempt, 400); };
         s.onerror = function () {
@@ -251,7 +251,7 @@
         if (tries >= 8) { resolve(false); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'web/vendor/qrcode.min.js?v=1305&retry=' + tries + '-' + Date.now();
+        s.src = 'web/vendor/qrcode.min.js?v=1306&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () {
           if (typeof window.qrcode === 'function') resolve(true);
@@ -273,7 +273,7 @@
         var n = Number(img.getAttribute('data-logo-retry') || '0');
         if (n >= 3) return;
         img.setAttribute('data-logo-retry', String(n + 1));
-        setTimeout(function () { img.src = 'assets/logo.png?v=1305&r=' + Date.now(); }, 650 * (n + 1));
+        setTimeout(function () { img.src = 'assets/logo.png?v=1306&r=' + Date.now(); }, 650 * (n + 1));
       });
     });
   }
