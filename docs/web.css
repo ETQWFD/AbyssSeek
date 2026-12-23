@@ -99,12 +99,18 @@ html[data-theme="light"] .btn-github{background:#111;color:#fff;border-color:#11
 .field::placeholder{color:var(--faint)}
 .field:focus{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft)}
 .field-label{display:block;font-size:12.5px;color:var(--dim);margin:16px 0 7px}
-.spinner{
-  width:24px;height:24px;border-radius:50%;flex:none;
-  border:2.6px solid var(--line-strong);border-top-color:var(--accent);
-  animation:spin .8s linear infinite;
+.w10-spinner{
+  width:28px;height:28px;flex:none;display:block;color:var(--accent);
+  overflow:visible;
 }
-@keyframes spin{to{transform:rotate(360deg)}}
+.w10-spinner .w10-dots{
+  transform-origin:24px 24px;
+  animation:w10Spin 1.25s linear infinite;
+}
+.w10-spinner circle{fill:currentColor}
+@keyframes w10Spin{to{transform:rotate(360deg)}}
+.loading-spinner{width:36px;height:36px;margin:0 auto}
+.spinner{display:none}
 
 /* ---------- toast / loading ---------- */
 .toast{
@@ -174,17 +180,19 @@ html[data-theme="light"] .toast{background:rgba(25,25,30,.92)}
 .qr-canvas{width:100%;height:100%;display:flex;align-items:center;justify-content:center;transition:opacity .25s ease,transform .25s ease}
 .qr-canvas svg{width:100%;height:100%;display:block}
 .qr-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#7a7a86;font-size:12.5px;background:#fff;z-index:3}
-.qr-loading .spinner{border-color:#e3e3ea;border-top-color:var(--accent)}
+.qr-loading .w10-spinner{color:var(--accent)}
 .qr-scanline{position:absolute;left:10%;right:10%;height:2px;top:12%;border-radius:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);box-shadow:0 0 12px var(--accent);animation:scanline 2.4s ease-in-out infinite;opacity:.85;z-index:2}
 @keyframes scanline{0%,100%{top:10%}50%{top:88%}}
-.qr-checked{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:4;opacity:0;transform:scale(.6);pointer-events:none;transition:opacity .28s ease,transform .35s cubic-bezier(.2,1.4,.4,1);background:#fff;border-radius:18px}
-.check-ring{display:flex;align-items:center;justify-content:center;position:relative}
-.check-circle{stroke:var(--accent);stroke-width:2.6;stroke-dasharray:170;stroke-dashoffset:170;transition:stroke-dashoffset .55s ease .05s,stroke .3s ease}
-.check-mark{stroke:var(--accent);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:52;stroke-dashoffset:52;transition:stroke-dashoffset .38s ease .38s,stroke .3s ease}
+.qr-checked{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:4;opacity:0;transform:scale(.86);pointer-events:none;transition:opacity .26s ease,transform .3s ease;background:#fff;border-radius:18px}
+.qr-transition{position:relative;width:96px;height:96px;display:flex;align-items:center;justify-content:center}
+.qr-transition-spin{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;color:var(--accent);opacity:1;transform:scale(1);transition:opacity .16s ease,transform .16s ease}
+.check-ring{display:flex;align-items:center;justify-content:center;position:relative;opacity:0;transform:scale(.72);transition:opacity .18s ease,transform .28s cubic-bezier(.2,1.35,.35,1)}
+.check-circle{stroke:var(--ok);stroke-width:2.9;stroke-dasharray:170;stroke-dashoffset:170;transition:stroke-dashoffset .52s cubic-bezier(.35,0,.2,1) .04s}
+.check-mark{stroke:var(--ok);stroke-width:5.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:52;stroke-dashoffset:52;transition:stroke-dashoffset .34s cubic-bezier(.3,0,.2,1) .46s}
 #qrCard[data-state="scanned"] .qr-box,
-#qrCard[data-state="approved"] .qr-box{background:#f3f6ff}
+#qrCard[data-state="approved"] .qr-box{background:#f2fbf6}
 html[data-theme="light"] #qrCard[data-state="scanned"] .qr-box,
-html[data-theme="light"] #qrCard[data-state="approved"] .qr-box{background:#eef2ff}
+html[data-theme="light"] #qrCard[data-state="approved"] .qr-box{background:#eefaf4}
 #qrCard[data-state="scanned"] .qr-canvas,
 #qrCard[data-state="approved"] .qr-canvas{opacity:0;transform:scale(.86)}
 #qrCard[data-state="scanned"] .qr-scanline,
@@ -193,15 +201,17 @@ html[data-theme="light"] #qrCard[data-state="approved"] .qr-box{background:#eef2
 #qrCard[data-state="expired"] .qr-scanline{display:none}
 #qrCard[data-state="scanned"] .qr-checked,
 #qrCard[data-state="approved"] .qr-checked{opacity:1;transform:scale(1)}
-#qrCard[data-state="scanned"] .check-circle,
-#qrCard[data-state="approved"] .check-circle{stroke-dashoffset:0}
-#qrCard[data-state="scanned"] .check-mark,
-#qrCard[data-state="approved"] .check-mark{stroke-dashoffset:0}
-#qrCard[data-state="approved"] .qr-checked{background:#eef2ff}
-#qrCard[data-state="approved"] .check-circle{stroke:var(--ok)}
-#qrCard[data-state="approved"] .check-mark{stroke:var(--ok)}
-#qrCard[data-state="approved"] .check-ring{animation:pop .5s ease}
-@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.1)}100%{transform:scale(1)}}
+#qrCard.show-check .qr-transition-spin{opacity:0;transform:scale(.72)}
+#qrCard.show-check .check-ring{opacity:1;transform:scale(1)}
+#qrCard.show-check .check-circle{stroke-dashoffset:0}
+#qrCard.show-check .check-mark{stroke-dashoffset:0}
+#qrCard.show-check .qr-transition::after{content:"";position:absolute;left:16%;right:16%;top:16%;bottom:16%;border-radius:50%;box-shadow:0 10px 26px rgba(18,167,114,.22)}
+#qrCard[data-state="approved"] .qr-checked{background:#f2fbf6}
+#qrCard[data-state="approved"] .check-ring{animation:pop .48s ease}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.08)}100%{transform:scale(1)}}
+#qrCard[data-state="scanned"] .qr-title{color:var(--accent)}
+#qrCard.show-check .qr-title{color:var(--ok)}
+#qrCard[data-state="approved"] .qr-title{color:var(--ok)}
 #qrCard[data-state="rejected"] .qr-canvas,
 #qrCard[data-state="expired"] .qr-canvas,
 #qrCard[data-state="error"] .qr-canvas{opacity:.12;filter:blur(2px)}
@@ -1154,3 +1164,57 @@ html[data-theme="light"] .modal-root{background:rgba(15,23,42,.32)!important}
 .tfa-copy-row{display:flex;justify-content:center;margin-top:10px}
 .tfa-input{width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important;font-size:calc(24px * var(--font-scale))!important;font-weight:700;text-align:center;letter-spacing:.22em;height:56px!important}
 .tfa-input::placeholder{font-size:calc(14px * var(--font-scale));letter-spacing:0;font-weight:400}
+
+/* ============================================================
+   1.3.3 — 用户消息操作 / 修改弹窗 / GitHub 注册 / W10 加载过渡
+   ============================================================ */
+.msg.user .msg-body{
+  display:flex!important;flex-direction:column!important;align-items:flex-end!important;
+  max-width:78%!important;min-width:0!important;
+}
+.msg.user .msg-body .bubble{
+  max-width:100%!important;white-space:pre-wrap!important;word-break:break-word!important;
+  -webkit-user-select:text!important;user-select:text!important;text-align:start;
+}
+.msg.user .msg-img{max-width:100%!important}
+.msg.user .user-actions{
+  justify-content:flex-end!important;margin-top:5px!important;padding-right:2px!important;
+  opacity:.82!important;transition:opacity .15s ease!important;
+}
+.msg.user:hover .user-actions,.msg.user .user-actions:focus-within{opacity:1!important}
+.msg.user .user-actions .act-btn{color:var(--dim)!important}
+.msg.user .user-actions .act-btn:hover{color:var(--text)!important;background:var(--hover)!important}
+html[dir="rtl"] .msg.user .msg-body{align-items:flex-start!important}
+html[dir="rtl"] .msg.user .user-actions{justify-content:flex-start!important;padding-right:0!important;padding-left:2px!important}
+.edit-msg-modal{width:min(540px,100%)!important}
+.edit-msg-input{
+  width:100%!important;min-height:112px;height:auto!important;padding:12px 14px!important;
+  line-height:1.65!important;font-size:calc(15px * var(--font-scale))!important;
+  resize:vertical;white-space:pre-wrap;font-family:inherit!important;display:block;
+}
+.edit-msg-hint{font-size:calc(12px * var(--font-scale));color:var(--dim);line-height:1.65;margin:10px 2px 0}
+.gh-register-form{margin-top:4px}
+.gh-register-form .field-label{margin-top:12px}
+.gh-register-form .field{height:46px}
+.gh-register-form .field:first-of-type{margin-top:0}
+.gh-register-hint{font-size:calc(12.5px * var(--font-scale));color:var(--dim);line-height:1.65;margin:10px 2px 0;text-align:center}
+.gh-register-error{min-height:20px;margin-top:8px;color:var(--danger);font-size:calc(12.8px * var(--font-scale));text-align:center;line-height:1.5}
+.gh-spinner{width:44px!important;height:44px!important;margin:14px auto 8px!important}
+.gh-card .gh-actions .btn[disabled]{opacity:.6;cursor:default}
+html[data-theme="light"] .qr-checked{background:#fff}
+@media (max-width:600px){
+  .msg.user .msg-body{max-width:88%!important}
+}
+
+/* GitHub 主按钮：.btn 的 background-image:none!important 会清掉渐变色，这里显式补回 */
+.btn.btn-github{
+  background:linear-gradient(180deg,#272a33 0%,#12141a 55%,#090a0d 100%)!important;
+  color:#fff!important;border:1px solid rgba(255,255,255,.18)!important;
+  box-shadow:0 8px 20px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.14)!important;
+}
+html[data-theme="light"] .btn.btn-github{
+  background:linear-gradient(180deg,#252933 0%,#14161c 55%,#0b0c10 100%)!important;
+  color:#fff!important;border-color:rgba(10,12,18,.9)!important;
+  box-shadow:0 8px 20px rgba(15,20,40,.18),inset 0 1px 0 rgba(255,255,255,.16)!important;
+}
+.btn.btn-github:hover{filter:brightness(1.14)}

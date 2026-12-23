@@ -16,8 +16,9 @@
   var CLOUD_PASS = 'AbyssSeek-WebVault-v1|YuanSuo|2026';
   var CFG = { owner: 'ETQWFD', repo: 'AbyssSeek-Cloud', branch: 'main', token: '' };
   var QR_TTL = 120000;
-  var APP_VERSION = '1.3.2';
+  var APP_VERSION = '1.3.3';
   var GH_OWNER = 'ETQWFD', GH_REPO = 'AbyssSeek', GH_WORKFLOW = 'gh-login.yml';
+  var W10_SPINNER_SVG = '<svg class="w10-spinner" viewBox="0 0 48 48" aria-hidden="true"><g class="w10-dots"><circle cx="24" cy="6.2" r="3.3" opacity="1"/><circle cx="39.4" cy="15.1" r="3" opacity=".78"/><circle cx="39.4" cy="32.9" r="2.65" opacity=".58"/><circle cx="24" cy="41.8" r="2.3" opacity=".4"/><circle cx="8.6" cy="32.9" r="1.95" opacity=".26"/><circle cx="8.6" cy="15.1" r="1.6" opacity=".14"/></g></svg>';
   var FALLBACK_CODES = ['zh-CN','zh-Hant','en-US','ja','ko','es','fr','de','it','pt-BR','ru','uk','pl','nl','tr','ar','fa','he','hi','bn','th','vi','id','ms','az','ka'];
   var FALLBACK_NAMES = ['中文(简体中文)','中文(繁體中文)','English','日本語','한국어','español','français','Deutsch','italiano','português (Brasil)','русский','українська','polski','Nederlands','Türkçe','العربية','فارسی','עברית','हिन्दी','বাংলা','ไทย','Tiếng Việt','Indonesia','Melayu','azərbaycan','ქართული'];
 
@@ -111,7 +112,7 @@
       renderChatArea();
       updateComposerState();
     } else if (state.view === 'qr' && state.qr && state.qr.doc) {
-      applyQrDoc(state.qr, state.qr.doc);
+      applyQrDoc(state.qr, state.qr.approvedDoc || state.qr.doc);
     }
   }
 
@@ -195,7 +196,7 @@
         if (tries >= 8) { resolve(); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'cloud-web.js?v=1303&retry=' + tries + '-' + Date.now();
+        s.src = 'cloud-web.js?v=1304&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () {
           if (window.__AS_CLOUD_SEALED__) resolve();
@@ -228,7 +229,7 @@
         if (tries >= 8) { resolve(false); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'web/i18n.js?v=1303&retry=' + tries + '-' + Date.now();
+        s.src = 'web/i18n.js?v=1304&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () { if (!done()) setTimeout(attempt, 400); };
         s.onerror = function () {
@@ -250,7 +251,7 @@
         if (tries >= 8) { resolve(false); return; }
         tries++;
         var s = document.createElement('script');
-        s.src = 'web/vendor/qrcode.min.js?v=1303&retry=' + tries + '-' + Date.now();
+        s.src = 'web/vendor/qrcode.min.js?v=1304&retry=' + tries + '-' + Date.now();
         s.async = true;
         s.onload = function () {
           if (typeof window.qrcode === 'function') resolve(true);
@@ -272,7 +273,7 @@
         var n = Number(img.getAttribute('data-logo-retry') || '0');
         if (n >= 3) return;
         img.setAttribute('data-logo-retry', String(n + 1));
-        setTimeout(function () { img.src = 'assets/logo.png?v=1303&r=' + Date.now(); }, 650 * (n + 1));
+        setTimeout(function () { img.src = 'assets/logo.png?v=1304&r=' + Date.now(); }, 650 * (n + 1));
       });
     });
   }
@@ -1018,7 +1019,8 @@
    * ================================================================ */
   function bindWelcome() {
     $('#btnGithub').addEventListener('click', function () {
-      toast(t('GitHub 登录暂未开发，敬请期待'));
+      if (!ensureAgreed()) return;
+      startGithubLogin();
     });
     $('#btnEmail').addEventListener('click', function () {
       if (!ensureAgreed()) return;
@@ -1228,22 +1230,130 @@
       setTimeout(function () { cloudDelete('ghlogins/' + sid + '.json', 'cleanup github login session', sha); }, 30);
     }
   }
+  var GH_ICON_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="currentColor"><path d="M12 2.2a9.8 9.8 0 0 0-3.1 19.1c.5.1.7-.2.7-.5v-1.9c-2.7.6-3.3-1.1-3.3-1.1-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.8.8.1-.6.3-1.1.6-1.3-2.2-.3-4.5-1.1-4.5-4.8 0-1.1.4-1.9 1-2.6-.1-.3-.4-1.3.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.3.2 2.3.1 2.6.6.7 1 1.5 1 2.6 0 3.7-2.3 4.5-4.5 4.8.4.3.7.9.7 1.8v2.7c0 .3.2.6.7.5A9.8 9.8 0 0 0 12 2.2z"/></svg>';
+  function findGithubAccount(arr, gh) {
+    var id = String((gh && gh.id) == null ? '' : gh.id);
+    var login = String((gh && gh.login) || '').toLowerCase();
+    for (var i = 0; i < arr.length; i++) {
+      var a = arr[i];
+      if (!a) continue;
+      if (id && a.githubId != null && String(a.githubId) === id) return a;
+      if (login && String(a.github || '').toLowerCase() === login) return a;
+    }
+    return null;
+  }
+  async function syncGithubProfileFields(email, gh) {
+    var path = 'users/' + email + '/profile.json';
+    try {
+      var d = await cloudGet(path);
+      var o = (d && d.text) ? JSON.parse(d.text) : { email: email, createdAt: Date.now() };
+      o.github = gh.login;
+      o.githubId = String(gh.id || '');
+      o.githubName = gh.name || '';
+      o.githubAvatar = gh.avatarUrl || '';
+      o.updatedAt = Date.now();
+      await cloudPut(path, JSON.stringify(o, null, 2) + '\n', 'sync github profile ' + email, d ? d.sha : null);
+    } catch (ignored) {}
+  }
+  async function registerOrBindGithubAccount(gh, email, password) {
+    if (!gh || !gh.login) throw new Error(t('登录失败'));
+    var lastErr = null;
+    for (var attempt = 0; attempt < 5; attempt++) {
+      try {
+        var d = await cloudGet('accounts.json');
+        var arr = [];
+        if (d && d.text && d.text.trim()) {
+          try { arr = JSON.parse(d.text); } catch (ignored) { arr = []; }
+        }
+        if (!Array.isArray(arr)) arr = [];
+        var now = Date.now();
+        var bound = findGithubAccount(arr, gh);
+        if (bound) {
+          var bBlocked = accountBlocked(bound);
+          if (bBlocked) throw new Error(bBlocked);
+          return bound;
+        }
+        var acc = findAccount(arr, email);
+        if (acc) {
+          var blocked = accountBlocked(acc);
+          if (blocked) throw new Error(blocked);
+          var boundId = String(acc.githubId == null ? '' : acc.githubId);
+          var boundLogin = String(acc.github || '');
+          var isMine = (boundId && gh.id && boundId === String(gh.id)) ||
+            (!boundId && boundLogin && boundLogin.toLowerCase() === String(gh.login).toLowerCase());
+          if (!isMine && (boundId || boundLogin)) throw new Error(t('该邮箱已绑定其他 GitHub 账号'));
+          if (!acc.salt || !acc.hash) throw new Error(t('该邮箱已注册，请输入该账号的原密码进行绑定'));
+          var accHash = await pbkdf2Hex(password, acc.salt, acc.iter || 12000);
+          if (String(accHash).toLowerCase() !== String(acc.hash || '').toLowerCase()) {
+            throw new Error(t('该邮箱已注册，请输入该账号的原密码进行绑定'));
+          }
+          acc.github = gh.login;
+          acc.githubId = String(gh.id || '');
+          acc.githubName = gh.name || '';
+          acc.githubAvatar = gh.avatarUrl || '';
+          acc.updatedAt = now;
+          await cloudPut('accounts.json', JSON.stringify(arr, null, 2) + '\n', 'bind github ' + email, d ? d.sha : null);
+          await syncGithubProfileFields(email, gh);
+          return acc;
+        }
+        var salt = randomHex(16);
+        var hash = await pbkdf2Hex(password, salt, 12000);
+        var nick = (gh.name && gh.name.trim()) ? gh.name.trim() : (gh.login || nicknameFromEmail(email));
+        if (nick.length > 60) nick = nick.slice(0, 60);
+        var fresh = {
+          email: email,
+          salt: salt,
+          hash: hash,
+          iter: 12000,
+          createdAt: now,
+          updatedAt: now,
+          status: 'active',
+          qq: '',
+          nickname: nick,
+          deviceId: 'web-' + randomHex(8),
+          github: gh.login,
+          githubId: String(gh.id || ''),
+          githubName: gh.name || '',
+          githubAvatar: gh.avatarUrl || ''
+        };
+        arr.push(fresh);
+        await cloudPut('accounts.json', JSON.stringify(arr, null, 2) + '\n', 'register github ' + email, d ? d.sha : null);
+        try {
+          await cloudPut('users/' + email + '/profile.json', JSON.stringify({
+            email: email, nickname: nick, qq: '', avatarUrl: '', status: 'active', createdAt: now, updatedAt: now,
+            github: gh.login, githubId: String(gh.id || ''), githubName: gh.name || '', githubAvatar: gh.avatarUrl || ''
+          }, null, 2) + '\n', 'create github profile ' + email, null);
+        } catch (ignored) {}
+        try {
+          await cloudPut('users/' + email + '/chats.json', JSON.stringify({
+            email: email, updatedAt: now, convs: [], deleted: []
+          }, null, 2) + '\n', 'create github chats ' + email, null);
+        } catch (ignored) {}
+        return fresh;
+      } catch (e) {
+        lastErr = e;
+        if (e && (e.status === 409 || e.status === 422)) { await sleep(280 * (attempt + 1)); continue; }
+        throw e;
+      }
+    }
+    throw lastErr || new Error(t('注册失败，请重试'));
+  }
   function renderGithubDialog(kind, data) {
     data = data || {};
     var body = '';
     var closeX = '<button type="button" class="modal-close-x" id="ghClose" aria-label="' + esc(t('关闭')) + '">×</button>';
     if (kind === 'loading' || kind === 'verifying') {
       body = '<div class="gh-head">' +
-          '<div class="gh-badge"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="currentColor"><path d="M12 2.2a9.8 9.8 0 0 0-3.1 19.1c.5.1.7-.2.7-.5v-1.9c-2.7.6-3.3-1.1-3.3-1.1-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.8.8.1-.6.3-1.1.6-1.3-2.2-.3-4.5-1.1-4.5-4.8 0-1.1.4-1.9 1-2.6-.1-.3-.4-1.3.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.3.2 2.3.1 2.6.6.7 1 1.5 1 2.6 0 3.7-2.3 4.5-4.5 4.8.4.3.7.9.7 1.8v2.7c0 .3.2.6.7.5A9.8 9.8 0 0 0 12 2.2z"/></svg></div>' +
+          '<div class="gh-badge">' + GH_ICON_SVG + '</div>' +
           '<div class="gh-title">' + esc(t('GitHub 登录')) + '</div>' +
         '</div>' +
         '<div class="gh-status">' + esc(kind === 'verifying' ? t('正在校验 GitHub 授权…') : t('正在连接 GitHub…')) + '</div>' +
-        '<div class="spinner gh-spinner"></div>' +
+        W10_SPINNER_SVG.replace('class="w10-spinner"', 'class="w10-spinner gh-spinner"') +
         '<div class="gh-actions"><button type="button" class="btn btn-ghost" id="ghCancel">' + esc(t('取消')) + '</button></div>';
     } else if (kind === 'code') {
       var code = data.userCode || '';
       body = '<div class="gh-head">' +
-          '<div class="gh-badge"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="currentColor"><path d="M12 2.2a9.8 9.8 0 0 0-3.1 19.1c.5.1.7-.2.7-.5v-1.9c-2.7.6-3.3-1.1-3.3-1.1-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.8.8.1-.6.3-1.1.6-1.3-2.2-.3-4.5-1.1-4.5-4.8 0-1.1.4-1.9 1-2.6-.1-.3-.4-1.3.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.3.2 2.3.1 2.6.6.7 1 1.5 1 2.6 0 3.7-2.3 4.5-4.5 4.8.4.3.7.9.7 1.8v2.7c0 .3.2.6.7.5A9.8 9.8 0 0 0 12 2.2z"/></svg></div>' +
+          '<div class="gh-badge">' + GH_ICON_SVG + '</div>' +
           '<div class="gh-title">' + esc(t('GitHub 登录')) + '</div>' +
           '<div class="gh-status">' + esc(t('在 GitHub 输入下面的授权码')) + '</div>' +
         '</div>' +
@@ -1254,20 +1364,28 @@
           '<div class="row2"><button type="button" class="btn btn-ghost" id="ghCopy">' + esc(t('复制授权码')) + '</button>' +
           '<button type="button" class="btn btn-ghost" id="ghCancel">' + esc(t('取消')) + '</button></div>' +
         '</div>';
-    } else if (kind === 'notbound') {
+    } else if (kind === 'register') {
+      var gh = data.gh || {};
       body = '<div class="gh-head">' +
-          '<div class="gh-badge"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="currentColor"><path d="M12 2.2a9.8 9.8 0 0 0-3.1 19.1c.5.1.7-.2.7-.5v-1.9c-2.7.6-3.3-1.1-3.3-1.1-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.8.8.1-.6.3-1.1.6-1.3-2.2-.3-4.5-1.1-4.5-4.8 0-1.1.4-1.9 1-2.6-.1-.3-.4-1.3.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.3.2 2.3.1 2.6.6.7 1 1.5 1 2.6 0 3.7-2.3 4.5-4.5 4.8.4.3.7.9.7 1.8v2.7c0 .3.2.6.7.5A9.8 9.8 0 0 0 12 2.2z"/></svg></div>' +
-          '<div class="gh-title">' + esc(t('GitHub 登录')) + '</div>' +
+          '<div class="gh-badge">' + GH_ICON_SVG + '</div>' +
+          '<div class="gh-title">' + esc(t('注册 AbyssSeek 账号')) + '</div>' +
+          '<div class="gh-status">GitHub <strong>@' + esc(gh.login || '') + '</strong> · ' + esc(t('尚未绑定 AbyssSeek 账号')) + '</div>' +
         '</div>' +
-        '<div class="gh-error">' + esc(t('该 GitHub 账号尚未绑定 AbyssSeek 账号，请先用邮箱登录。')) + (data.login ? '<br>GitHub: <strong>@' + esc(data.login) + '</strong>' : '') + '</div>' +
-        '<div class="gh-actions">' +
-          '<button type="button" class="btn btn-primary" id="ghRetry">' + esc(t('重新开始')) + '</button>' +
-          '<div class="row2"><button type="button" class="btn btn-ghost" id="ghUseEmail">' + esc(t('邮箱登录')) + '</button>' +
-          '<button type="button" class="btn btn-ghost" id="ghClose">' + esc(t('关闭')) + '</button></div>' +
+        '<div class="gh-register-form" id="ghRegForm">' +
+          '<label class="field-label" for="ghRegEmail">' + esc(t('邮箱')) + '</label>' +
+          '<input id="ghRegEmail" class="field" type="email" inputmode="email" autocomplete="username" value="' + esc(gh.email || '') + '" placeholder="' + esc(t('邮箱')) + '">' +
+          '<label class="field-label" for="ghRegPass">' + esc(t('设置登录密码（至少 6 位，之后可用邮箱登录）')) + '</label>' +
+          '<input id="ghRegPass" class="field" type="password" autocomplete="new-password" placeholder="' + esc(t('密码')) + '">' +
+          '<div class="gh-register-hint">' + esc(t('注册后可直接用该邮箱和密码登录；已有账号请输入原邮箱和密码绑定 GitHub。')) + '</div>' +
+          '<div id="ghRegError" class="gh-register-error" role="alert"></div>' +
+          '<div class="gh-actions">' +
+            '<button type="button" class="btn btn-primary" id="ghRegSubmit">' + esc(t('注册并登录')) + '</button>' +
+            '<button type="button" class="btn btn-ghost" id="ghCancel">' + esc(t('取消')) + '</button>' +
+          '</div>' +
         '</div>';
     } else {
       body = '<div class="gh-head">' +
-          '<div class="gh-badge"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="currentColor"><path d="M12 2.2a9.8 9.8 0 0 0-3.1 19.1c.5.1.7-.2.7-.5v-1.9c-2.7.6-3.3-1.1-3.3-1.1-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.8.8.1-.6.3-1.1.6-1.3-2.2-.3-4.5-1.1-4.5-4.8 0-1.1.4-1.9 1-2.6-.1-.3-.4-1.3.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.3.2 2.3.1 2.6.6.7 1 1.5 1 2.6 0 3.7-2.3 4.5-4.5 4.8.4.3.7.9.7 1.8v2.7c0 .3.2.6.7.5A9.8 9.8 0 0 0 12 2.2z"/></svg></div>' +
+          '<div class="gh-badge">' + GH_ICON_SVG + '</div>' +
           '<div class="gh-title">' + esc(t('GitHub 登录')) + '</div>' +
         '</div>' +
         '<div class="gh-error">' + esc(data.message || t('登录失败')) + '</div>' +
@@ -1295,6 +1413,46 @@
     });
     var copyBtn = $('#ghCopy');
     if (copyBtn) copyBtn.addEventListener('click', function () { copyText(data.userCode || '', t('已复制')); });
+    if (kind === 'register') {
+      var emailInput = $('#ghRegEmail');
+      var passInput = $('#ghRegPass');
+      var errEl = $('#ghRegError');
+      var submitBtn = $('#ghRegSubmit');
+      var busy = false;
+      var submitRegister = async function () {
+        if (busy) return;
+        var email = normalizeEmail(emailInput ? emailInput.value : '');
+        var password = passInput ? passInput.value : '';
+        errEl.textContent = '';
+        if (!validEmail(email)) { errEl.textContent = t('请输入正确的邮箱地址'); return; }
+        if (password.length < 6) { errEl.textContent = t('密码至少需要 6 位'); return; }
+        busy = true;
+        submitBtn.disabled = true;
+        submitBtn.textContent = t('正在注册…');
+        try {
+          var acc = await registerOrBindGithubAccount(data.gh || {}, email, password);
+          var blocked = accountBlocked(acc);
+          if (blocked) throw new Error(blocked);
+          if (acc.twoFactorEnabled && acc.totpSecret) {
+            showGithubTwoFactorDialog(acc, acc.github || (data.gh && data.gh.login) || '');
+            return;
+          }
+          var session = sessionFromAccount(acc, 'github');
+          session.github = String(acc.github || (data.gh && data.gh.login) || '');
+          closeModal();
+          enterApp(session);
+          toast(t('GitHub 登录成功') + ' · ' + session.nickname);
+        } catch (e) {
+          errEl.textContent = (e && e.name === 'CloudError') ? (t('云端服务连接失败：') + e.message) : ((e && e.message) ? e.message : t('注册失败，请重试'));
+          busy = false;
+          submitBtn.disabled = false;
+          submitBtn.textContent = t('注册并登录');
+        }
+      };
+      if (submitBtn) submitBtn.addEventListener('click', submitRegister);
+      if (passInput) passInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitRegister(); } });
+      if (emailInput && !emailInput.value) setTimeout(function () { try { emailInput.focus(); } catch (e) {} }, 80);
+    }
     if (kind === 'code') updateGhExpire(data);
   }
   function updateGhExpire(data) {
@@ -1311,7 +1469,7 @@
     if (!cloudReady()) { showCloudUnavailable(); return; }
     stopGithubLogin(true);
     state.loginBusy = true;
-    var g = { alive: true, sid: randomHex(16), sha: '', doc: null, lastStatus: '', polling: false, handled: false, pollTimer: 0, tickTimer: 0 };
+    var g = { alive: true, sid: randomHex(16), sha: '', doc: null, lastStatus: '', polling: false, handled: false, pollTimer: 0, tickTimer: 0, startedAt: Date.now() };
     state.gh = g;
     renderGithubDialog('loading');
     try {
@@ -1345,7 +1503,14 @@
     try {
       var d = await cloudGet('ghlogins/' + g.sid + '.json');
       if (!g.alive || state.gh !== g) return;
-      if (!d || !d.text) return;
+      if (!d || !d.text) {
+        if (Date.now() - (g.startedAt || 0) > 60000) {
+          clearTimeout(g.pollTimer); clearInterval(g.tickTimer);
+          stopGithubLogin(false);
+          renderGithubDialog('error', { message: t('无法启动 GitHub 登录：GitHub Actions 无响应') });
+        }
+        return;
+      }
       var obj;
       try { obj = JSON.parse(d.text); } catch (ignored) { return; }
       g.doc = obj;
@@ -1390,28 +1555,95 @@
       }
     }
   }
+  function showGithubTwoFactorDialog(acc, ghLogin) {
+    var email = normalizeEmail(acc.email || '');
+    openModal(
+      '<div class="modal-card rel">' +
+        '<div class="modal-title">' + esc(t('双重验证')) + '</div>' +
+        '<div class="modal-body">' +
+          '<p class="tfa-hint">' + esc(t('请输入验证器中的 6 位验证码')) + '</p>' +
+          '<input id="ghTwoFaInput" class="field tfa-input" type="tel" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="' + esc(t('6 位验证码')) + '">' +
+          '<div id="ghTwoFaError" class="form-error" role="alert"></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="plain" data-close-modal>' + esc(t('取消')) + '</button>' +
+          '<button type="button" data-act="verify-gh-2fa">' + esc(t('验证')) + '</button>' +
+        '</div>' +
+      '</div>',
+      { dismissible: true }
+    );
+    var input = $('#ghTwoFaInput');
+    var err = $('#ghTwoFaError');
+    var okBtn = $('[data-act="verify-gh-2fa"]');
+    if (input) setTimeout(function () { try { input.focus(); } catch (e) {} }, 80);
+    async function submit() {
+      var code = (input && input.value || '').replace(/[^0-9]/g, '');
+      err.textContent = '';
+      if (code.length !== 6) { err.textContent = t('请输入 6 位双重验证码'); return; }
+      okBtn.disabled = true;
+      okBtn.textContent = t('正在验证…');
+      try {
+        var ok = await verifyTotp(acc.totpSecret, code);
+        if (!ok) {
+          err.textContent = t('双重验证码不正确');
+          okBtn.disabled = false;
+          okBtn.textContent = t('验证');
+          if (input) { input.value = ''; input.focus(); }
+          return;
+        }
+        var session = sessionFromAccount(acc, 'github');
+        session.github = String(acc.github || ghLogin || '');
+        closeModal();
+        enterApp(session);
+        toast(t('GitHub 登录成功') + ' · ' + session.nickname);
+      } catch (e) {
+        err.textContent = t('验证失败，请重试');
+        okBtn.disabled = false;
+        okBtn.textContent = t('验证');
+      }
+    }
+    okBtn.addEventListener('click', submit);
+    if (input) input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); submit(); }
+    });
+  }
   async function finishGithubLogin(g, obj) {
     var login = String(obj.login || '').trim();
-    var gemail = normalizeEmail(obj.email || '');
     try {
       if (!login) throw new Error(t('登录失败'));
+      var gh = {
+        id: obj.githubId == null ? '' : String(obj.githubId),
+        login: login,
+        name: String(obj.name || ''),
+        email: normalizeEmail(obj.email || ''),
+        avatarUrl: String(obj.avatarUrl || '')
+      };
       var arr = await readAccounts();
-      var acc = null;
-      for (var i = 0; i < arr.length; i++) {
-        if (arr[i] && String(arr[i].github || '').toLowerCase() === login.toLowerCase()) { acc = arr[i]; break; }
-      }
-      if (!acc && gemail) acc = findAccount(arr, gemail);
+      var acc = findGithubAccount(arr, gh);
       if (!acc) {
-        stopGithubLogin(true);
-        renderGithubDialog('notbound', { login: login });
+        if (g && g.sid && g.sha) {
+          var sid = g.sid, sha = g.sha;
+          setTimeout(function () { cloudDelete('ghlogins/' + sid + '.json', 'cleanup github login session', sha); }, 30);
+        }
+        stopGithubLogin(false);
+        state.loginBusy = false;
+        renderGithubDialog('register', { gh: gh });
         return;
       }
       var blocked = accountBlocked(acc);
       if (blocked) throw new Error(blocked);
+      if (g && g.sid && g.sha) {
+        var sid2 = g.sid, sha2 = g.sha;
+        setTimeout(function () { cloudDelete('ghlogins/' + sid2 + '.json', 'cleanup github login session', sha2); }, 30);
+      }
+      stopGithubLogin(false);
+      state.loginBusy = false;
+      if (acc.twoFactorEnabled && acc.totpSecret) {
+        showGithubTwoFactorDialog(acc, acc.github || login);
+        return;
+      }
       var session = sessionFromAccount(acc, 'github');
       session.github = String(acc.github || login);
-      if (g.sha) cloudDelete('ghlogins/' + g.sid + '.json', 'cleanup github login session', g.sha);
-      stopGithubLogin(false);
       closeModal();
       enterApp(session);
       toast(t('GitHub 登录成功') + ' · ' + session.nickname);
@@ -1547,6 +1779,8 @@
     qr.alive = false;
     clearInterval(qr.pollTimer);
     clearInterval(qr.tickTimer);
+    clearTimeout(qr.spinTimer);
+    clearTimeout(qr.checkTimer);
     if (deleteRemote && qr.sid && qr.sha && qr.doc && qr.doc.status !== 'approved') {
       var ds = qr.sha, dsid = qr.sid;
       setTimeout(function () { cloudDelete('qrsessions/' + dsid + '.json', 'cancel web login session', ds); }, 30);
@@ -1591,12 +1825,64 @@
     var ss = String(sec % 60).padStart(2, '0');
     var cd = $('#qrCountdown');
     if (cd) cd.textContent = mm + ':' + ss;
-    if (left <= 0 && (qr.doc.status === 'pending' || !qr.doc.status || qr.doc.status === 'scanned')) {
+    if (left <= 0 && (qr.doc.status === 'pending' || !qr.doc.status)) {
       qr.doc.status = 'expired';
       setQrCard('expired', t('二维码已过期'), t('重新扫码'));
       clearInterval(qr.pollTimer);
       clearInterval(qr.tickTimer);
     }
+  }
+
+  function enterQrScanned(qr, doc) {
+    if (!qr || !qr.alive) return;
+    if (qr.phase) {
+      if (qr.phase === 'check' && doc && doc.status === 'approved' && !qr.approvedDoc) {
+        qr.approvedDoc = doc;
+        setQrCard('approved', t('已同意登录'), t('正在进入…'));
+        clearTimeout(qr.checkTimer);
+        qr.checkTimer = setTimeout(function () { completeApprovedQr(qr); }, 600);
+      }
+      return;
+    }
+    qr.phase = 'spin';
+    qr.transitionStartedAt = Date.now();
+    if (qr.tickTimer) { clearInterval(qr.tickTimer); qr.tickTimer = 0; }
+    var cd = $('#qrCountdown');
+    if (cd) { cd.classList.add('hidden'); cd.textContent = ''; }
+    var qrCanvas = $('#qrCanvas');
+    if (qrCanvas) qrCanvas.innerHTML = '';
+    var card = $('#qrCard');
+    if (card) card.classList.remove('show-check');
+    setQrCard('scanned', t('已扫码'), t('等待在手机上同意登录…'));
+    qr.spinTimer = setTimeout(function () { showQrCheck(qr); }, 1000);
+  }
+
+  function showQrCheck(qr) {
+    if (!qr || !qr.alive || qr.phase !== 'spin') return;
+    qr.phase = 'check';
+    qr.checkShownAt = Date.now();
+    var card = $('#qrCard');
+    if (card) card.classList.add('show-check');
+    if (qr.approvedDoc) {
+      setQrCard('approved', t('已同意登录'), t('正在进入…'));
+      clearTimeout(qr.checkTimer);
+      qr.checkTimer = setTimeout(function () { completeApprovedQr(qr); }, 760);
+    } else {
+      setQrCard('scanned', t('已扫码'), t('等待在手机上同意登录…'));
+    }
+  }
+
+  function completeApprovedQr(qr) {
+    if (!qr || !qr.alive || qr.completing) return;
+    var doc = qr.approvedDoc || qr.doc;
+    if (!doc || doc.status !== 'approved') return;
+    qr.completing = true;
+    qr.phase = 'done';
+    clearInterval(qr.pollTimer);
+    clearInterval(qr.tickTimer);
+    clearTimeout(qr.spinTimer);
+    clearTimeout(qr.checkTimer);
+    finishQrLogin(qr, doc);
   }
 
   async function startQrLogin(presetSid, presetKey) {
@@ -1609,8 +1895,14 @@
       return;
     }
     if (state.view !== 'qr') return;
-    var qr = { alive: true, sid: '', key: '', doc: null, sha: '', polling: false, handled: false, pollTimer: 0, tickTimer: 0, geo: null, dev: null };
+    var qr = {
+      alive: true, sid: '', key: '', doc: null, sha: '', polling: false, handled: false,
+      pollTimer: 0, tickTimer: 0, spinTimer: 0, checkTimer: 0,
+      phase: '', approvedDoc: null, completing: false, transitionStartedAt: 0, checkShownAt: 0,
+      geo: null, dev: null
+    };
     state.qr = qr;
+    var card = $('#qrCard'); if (card) card.classList.remove('show-check');
     setQrCard('loading', t('使用手机 App 扫一扫'), t('打开 AbyssSeek → 设置 → 扫一扫'));
     var cd = $('#qrCountdown'); if (cd) cd.classList.add('hidden');
     var retry = $('#qrRefreshBtn'); if (retry) retry.classList.add('hidden');
@@ -1669,13 +1961,16 @@
       renderQrSvg(qrUrl);
       try { history.replaceState(null, '', location.pathname + location.search + '#qrlogin/' + sid + '/' + key); } catch (ignored) {}
       applyQrDoc(qr, doc);
-      if (qr.handled || doc.status === 'approved' || doc.status === 'rejected'
-          || doc.status === 'expired' || Date.now() > doc.expiresAt) return;
-      if (doc.status !== 'scanned') {
+      if (qr.completing || qr.handled || doc.status === 'rejected' || doc.status === 'expired') return;
+      if (doc.status !== 'scanned' && doc.status !== 'approved') {
+        if (Date.now() > doc.expiresAt) {
+          setQrCard('expired', t('二维码已过期'), t('重新扫码'));
+          return;
+        }
         qr.tickTimer = setInterval(updateQrCountdown, 500);
         updateQrCountdown();
       }
-      qr.pollTimer = setInterval(function () { pollQr(qr); }, 1500);
+      qr.pollTimer = setInterval(function () { pollQr(qr); }, 500);
     } catch (e) {
       if (!qr.alive) return;
       setQrCard('error', t('登录失败'), (e && e.message) ? e.message : t('网络异常，请检查你的网络状况'));
@@ -1683,7 +1978,7 @@
   }
 
   async function pollQr(qr) {
-    if (!qr || !qr.alive || qr.polling || qr.handled) return;
+    if (!qr || !qr.alive || qr.polling || qr.completing) return;
     qr.polling = true;
     try {
       var d = await cloudGet('qrsessions/' + qr.sid + '.json');
@@ -1695,7 +1990,8 @@
       }
       var obj = JSON.parse(d.text);
       if (obj.keyHash !== qr.doc.keyHash) return;
-      qr.doc = obj; qr.sha = d.sha;
+      if (!qr.approvedDoc) qr.doc = obj;
+      qr.sha = d.sha;
       applyQrDoc(qr, obj);
     } catch (e) {
       // 轮询偶发网络错误不打断，继续等待下一次
@@ -1708,27 +2004,37 @@
     if (!qr || !qr.alive) return;
     var st = doc.status || 'pending';
     if (st === 'scanned') {
-      if (qr.tickTimer) { clearInterval(qr.tickTimer); qr.tickTimer = 0; }
-      var cd = $('#qrCountdown');
-      if (cd) { cd.classList.add('hidden'); cd.textContent = ''; }
-      var qrCanvas = $('#qrCanvas');
-      if (qrCanvas) qrCanvas.innerHTML = '';
-      setQrCard('scanned', t('已扫码'), t('等待在手机上同意登录…'));
+      enterQrScanned(qr, doc);
+      if (qr.phase === 'check') {
+        setQrCard('scanned', t('已扫码'), t('等待在手机上同意登录…'));
+      }
     } else if (st === 'rejected') {
+      clearTimeout(qr.spinTimer); clearTimeout(qr.checkTimer);
+      var rc = $('#qrCard'); if (rc) rc.classList.remove('show-check');
       setQrCard('rejected', t('已拒绝本次登录'), t('重新扫码'));
       clearInterval(qr.pollTimer); clearInterval(qr.tickTimer);
     } else if (st === 'approved') {
-      if (qr.handled) return;
-      qr.handled = true;
-      clearInterval(qr.pollTimer); clearInterval(qr.tickTimer);
-      setQrCard('approved', t('已同意登录'), t('请回到网页继续操作'));
+      if (qr.completing) return;
+      if (!qr.approvedDoc) qr.approvedDoc = doc;
+      if (!qr.phase) {
+        enterQrScanned(qr, doc);
+      } else if (qr.phase === 'spin') {
+        // 转圈结束后会自动切到绿色对勾，再进入应用
+      } else if (qr.phase === 'check') {
+        setQrCard('approved', t('已同意登录'), t('正在进入…'));
+        var leftCheck = Math.max(520, 760 - (Date.now() - (qr.checkShownAt || 0)));
+        clearTimeout(qr.checkTimer);
+        qr.checkTimer = setTimeout(function () { completeApprovedQr(qr); }, leftCheck);
+      }
       var cd2 = $('#qrCountdown'); if (cd2) cd2.classList.add('hidden');
-      finishQrLogin(qr, doc);
+      if (qr.tickTimer) { clearInterval(qr.tickTimer); qr.tickTimer = 0; }
     } else if (st === 'expired' || Date.now() > doc.expiresAt) {
+      clearTimeout(qr.spinTimer); clearTimeout(qr.checkTimer);
+      var ec = $('#qrCard'); if (ec) ec.classList.remove('show-check');
       setQrCard('expired', t('二维码已过期'), t('重新扫码'));
       clearInterval(qr.pollTimer); clearInterval(qr.tickTimer);
     } else {
-      if ($('#qrCard').dataset.state !== 'waiting') {
+      if (!qr.phase && $('#qrCard').dataset.state !== 'waiting') {
         setQrCard('waiting', t('使用手机 App 扫一扫'), t('打开 AbyssSeek → 设置 → 扫一扫'));
       }
     }
@@ -1748,15 +2054,16 @@
         dev: qr.dev || detectWebDevice()
       };
       try { await registerWebSession(session, hints); } catch (ignored) {}
-      await sleep(450);
       if (state.qr === qr) {
         if (qr.sha) cloudDelete('qrsessions/' + qr.sid + '.json', 'cleanup web login session', qr.sha);
+        qr.alive = false;
         state.qr = null;
       }
       try { history.replaceState(null, '', location.pathname + location.search); } catch (ignored) {}
       enterApp(session);
       toast(t('已同意登录'));
     } catch (e) {
+      var card = $('#qrCard'); if (card) card.classList.remove('show-check');
       setQrCard('error', t('登录失败'), (e && e.message) ? e.message : t('重新扫码'));
     }
   }
@@ -1942,6 +2249,18 @@
     return s;
   }
 
+  function currentIdKey(email) { return 'abyss_web_current_v1_' + email; }
+  function saveCurrentId() {
+    if (!state.account) return;
+    try { localStorage.setItem(currentIdKey(state.account.email), state.currentId || ''); } catch (e) {}
+  }
+  function readSavedCurrentId(email) {
+    try {
+      var v = localStorage.getItem(currentIdKey(email));
+      return v === null ? null : v;
+    } catch (e) { return null; }
+  }
+
   function scheduleSync(delay) {
     if (!state.account) return;
     clearTimeout(state.syncTimer);
@@ -1963,6 +2282,13 @@
         merged.email = email;
         var changed = canonicalChats(merged) !== canonicalChats(state.chatData);
         state.chatData = merged;
+        if (!currentConv() && state.chatData.convs.length) {
+          if (state.autoSelectOnPull || state.currentId) {
+            state.currentId = sortedConvs()[0].id;
+            saveCurrentId();
+          }
+        }
+        if (state.chatData.convs.length) state.autoSelectOnPull = false;
         if (changed) saveLocalChats();
         renderConvList();
         if (!state.sending) renderChatArea();
@@ -2043,7 +2369,9 @@
    * ================================================================ */
   async function enterApp(session) {
     state.account = session;
-    state.currentId = null;
+    var storedCurrent = readSavedCurrentId(session.email);
+    state.currentId = storedCurrent || null;
+    state.autoSelectOnPull = storedCurrent === null;
     state.sending = false;
     state.pendingImage = '';
     state.avatarDataUrl = '';
@@ -2062,6 +2390,13 @@
     if (!state.account || state.account.email !== session.email) return;
     state.chatData = normalizeChatData(localRaw);
     state.chatData.email = session.email;
+    if (state.autoSelectOnPull && state.chatData.convs.length) {
+      state.currentId = sortedConvs()[0].id;
+      saveCurrentId();
+    } else if (state.currentId && !currentConv() && state.chatData.convs.length) {
+      state.currentId = sortedConvs()[0].id;
+      saveCurrentId();
+    }
     closeModal();
     closeDrawer();
     updateSidebarUser();
@@ -2165,6 +2500,7 @@
     updateSyncState('idle');
     state.account = null;
     state.currentId = null;
+    state.autoSelectOnPull = false;
     state.chatData = { email: '', updatedAt: 0, convs: [], deleted: [] };
     state.sending = false;
     state.pendingImage = '';
@@ -2224,6 +2560,8 @@
   }
   function startNewChat() {
     state.currentId = null;
+    state.autoSelectOnPull = false;
+    saveCurrentId();
     renderConvList();
     renderChatArea();
     closeDrawer();
@@ -2231,6 +2569,8 @@
   }
   function openConv(id) {
     state.currentId = id;
+    state.autoSelectOnPull = false;
+    saveCurrentId();
     renderConvList();
     renderChatArea();
     closeDrawer();
@@ -2248,7 +2588,7 @@
       onOk: function () {
         state.chatData.convs = state.chatData.convs.filter(function (c) { return c.id !== id; });
         state.chatData.deleted.push({ id: id, at: Date.now() });
-        if (state.currentId === id) state.currentId = null;
+        if (state.currentId === id) { state.currentId = null; saveCurrentId(); }
         saveLocalChats();
         renderConvList();
         renderChatArea();
@@ -2329,6 +2669,7 @@
   }
 
   function iconCopy() { return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.4" y="8.4" width="10.8" height="10.8" rx="1.4"/><path d="M5.8 15.6H5a1.2 1.2 0 0 1-1.2-1.2V5a1.2 1.2 0 0 1 1.2-1.2h9.4A1.2 1.2 0 0 1 15.6 5v.8"/></svg>'; }
+  function iconEdit() { return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5l4.1-.9L19 8.2a1.8 1.8 0 0 0 0-2.5l-.7-.7a1.8 1.8 0 0 0-2.5 0L5.4 15.4l-.9 4.1z"/><path d="M13.8 7.1l3.1 3.1"/></svg>'; }
   function iconRegen() { return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 12a7.4 7.4 0 1 1-2.2-5.3"/><path d="M19.4 4.4v4.2h-4.2"/></svg>'; }
   function iconLike() { return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.4 10.8v9.6M4.6 10.8h2.8v9.6H4.6zM7.4 10.8l3.5-6.3c.5-.9 1.9-.8 2.4.2.3.6.4 1.3.2 2l-.7 3.3h5.1a1.8 1.8 0 0 1 1.8 2.2l-1 5.5a2.2 2.2 0 0 1-2.2 1.8H7.4"/></svg>'; }
   function iconDislike() { return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.6 13.2V3.6M19.4 13.2h-2.8V3.6h2.8zM16.6 13.2l-3.5 6.3c-.5.9-1.9.8-2.4-.2-.3-.6-.4-1.3-.2-2l.7-3.3H6.1a1.8 1.8 0 0 1-1.8-2.2l1-5.5a2.2 2.2 0 0 1 2.2-1.8h9.1"/></svg>'; }
@@ -2401,9 +2742,13 @@
     for (var i = 0; i < conv.msgs.length; i++) {
       var m = conv.msgs[i];
       if (m.role === 'user') {
-        html += '<div class="msg user"><div class="bubble">' +
+        var uActions = '<div class="msg-actions user-actions">' +
+          (m.text ? '<button type="button" class="act-btn" data-copy-msg="' + i + '" aria-label="' + esc(t('复制')) + '" title="' + esc(t('复制')) + '">' + iconCopy() + '<span>' + esc(t('复制')) + '</span></button>' : '') +
+          '<button type="button" class="act-btn" data-edit-msg="' + i + '" aria-label="' + esc(t('修改')) + '" title="' + esc(t('修改')) + '">' + iconEdit() + '<span>' + esc(t('修改')) + '</span></button>' +
+          '</div>';
+        html += '<div class="msg user"><div class="msg-body"><div class="bubble">' +
           (m.img ? '<img class="msg-img" alt="' + esc(t('图片')) + '" src="' + esc(m.img) + '">' : '') +
-          esc(m.text || '') + '</div></div>';
+          esc(m.text || '') + '</div>' + uActions + '</div></div>';
       } else {
         var bodyHtml = '';
         if (m.reason) {
@@ -2464,6 +2809,8 @@
       conv = normConv({ id: String(now) + Math.random().toString(36).slice(2, 6), title: '', updated: now, msgs: [] });
       state.chatData.convs.push(conv);
       state.currentId = conv.id;
+      state.autoSelectOnPull = false;
+      saveCurrentId();
     }
     var um = normMsg({ role: 'user', text: text, img: state.pendingImage || '', ts: now });
     conv.msgs.push(um);
@@ -2501,6 +2848,75 @@
     saveLocalChats();
     renderChatArea();
     scheduleSync(320);
+  }
+  function editUserMessage(idx) {
+    var conv = currentConv();
+    if (!conv || !conv.msgs[idx] || conv.msgs[idx].role !== 'user') return;
+    var m = conv.msgs[idx];
+    var original = m.text || '';
+    var html = '<div class="modal-card rel edit-msg-modal">' +
+      '<button type="button" class="modal-close-x" data-close-modal aria-label="' + esc(t('关闭')) + '">×</button>' +
+      '<div class="modal-title">' + esc(t('修改消息')) + '</div>' +
+      '<div class="modal-body">' +
+        '<textarea id="editMsgInput" class="field edit-msg-input" rows="4" maxlength="8000" placeholder="' + esc(t('请输入消息内容')) + '">' + esc(original) + '</textarea>' +
+        '<div class="edit-msg-hint">' + esc(t('修改后将重新生成回复，并同步到其他设备。')) + '</div>' +
+        '<div id="editMsgError" class="gh-register-error" role="alert"></div>' +
+      '</div>' +
+      '<div class="modal-actions">' +
+        '<button type="button" class="plain" data-close-modal>' + esc(t('取消')) + '</button>' +
+        '<button type="button" class="primary" id="editMsgSave">' + esc(t('保存修改')) + '</button>' +
+      '</div>' +
+    '</div>';
+    openModal(html, { dismissible: true });
+    var ta = $('#editMsgInput');
+    var err = $('#editMsgError');
+    var saveBtn = $('#editMsgSave');
+    var doSave = function () {
+      var nextText = ta ? ta.value.trim() : '';
+      if (!nextText && !m.img) {
+        if (err) err.textContent = t('消息内容不能为空');
+        if (ta) ta.focus();
+        return;
+      }
+      if (nextText === original) { closeModal(); return; }
+      var now = Date.now();
+      var oldLabel = original || t('图片');
+      var oldTitle = oldLabel.length > 18 ? oldLabel.slice(0, 18) + '…' : oldLabel;
+      m.text = nextText;
+      m.ts = now;
+      if (idx === 0 && (!conv.title || conv.title === oldTitle || conv.title === t('新对话') || conv.title === t('开启新对话'))) {
+        var label = nextText || t('图片');
+        conv.title = label.length > 18 ? label.slice(0, 18) + '…' : label;
+      }
+      var next = conv.msgs[idx + 1];
+      if (next && next.role === 'assistant') {
+        next.text = waitingReply();
+        next.reason = '';
+        next.img = '';
+        next.stopped = false;
+        next.thinkSec = 0;
+        next.error = false;
+        next.ts = now + 1;
+        conv.updated = next.ts;
+      } else {
+        conv.updated = now;
+      }
+      closeModal();
+      saveLocalChats();
+      renderConvList();
+      renderChatArea();
+      scrollToBottom();
+      scheduleSync(320);
+      toast(t('修改成功'));
+    };
+    if (saveBtn) saveBtn.addEventListener('click', doSave);
+    if (ta) {
+      try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (ignored) {}
+      ta.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); doSave(); }
+      });
+      ta.addEventListener('input', function () { if (err) err.textContent = ''; });
+    }
   }
   function hideImgPreview() {
     state.pendingImage = '';
@@ -3380,6 +3796,8 @@
         if (conv && conv.msgs[idx]) copyText(conv.msgs[idx].text || '', t('已复制'));
         return;
       }
+      var editMsg = e.target.closest('[data-edit-msg]');
+      if (editMsg) { editUserMessage(Number(editMsg.dataset.editMsg)); return; }
       var regen = e.target.closest('[data-regen-msg]');
       if (regen) { regenerateMessage(Number(regen.dataset.regenMsg)); return; }
       var shareMsg = e.target.closest('[data-share-msg]');
